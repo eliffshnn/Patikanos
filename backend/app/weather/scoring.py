@@ -32,13 +32,13 @@ def is_dark(hour):
     return hour < 7 or hour >= 18
 
 
-def score_hour(feels_like, wind, rain_prob, uv, activity, hour=12):
+def score_hour(feels_like, wind, rain_prob, uv, activity, hour=12, dark=None):
     """Bir saatin bisiklet veya yürüyüş için uygunluk skoru (0-10)."""
     bike = activity == "bike"
     score = 10 - temperature_penalty(feels_like, bike)
 
-    # Karanlık
-    if is_dark(hour):
+    # Karanlık: Open-Meteo'nun gün doğumu/batımı bilgisi varsa o, yoksa saat kuralı
+    if is_dark(hour) if dark is None else dark:
         score -= 2 if bike else 1
 
     # Rüzgâr
@@ -73,7 +73,7 @@ def score_hour(feels_like, wind, rain_prob, uv, activity, hour=12):
     return max(score, 0)
 
 
-def best_window(times, scores, start=0, threshold=GOOD_SCORE, length=WINDOW_HOURS):
+def best_window(times, scores, start=0, threshold=GOOD_SCORE, length=WINDOW_HOURS, daylight=None):
     """start'tan itibaren 06:00-22:00 arasında ortalaması en yüksek 2 saatlik pencere.
     Eşitlikte en erken pencere. Hiçbiri threshold'a ulaşmazsa None."""
     best = None
@@ -82,6 +82,8 @@ def best_window(times, scores, start=0, threshold=GOOD_SCORE, length=WINDOW_HOUR
         last_hour = int(times[i + length - 1][11:13])
         if first_hour < 6 or last_hour >= 22 or last_hour < first_hour:
             continue
+        if daylight is not None and not all(daylight[i:i + length]):
+            continue  # gün ışığı dışına taşmasın
         avg = sum(scores[i:i + length]) / length
         if avg >= threshold and (best is None or avg > best[0]):
             best = (avg, i)
@@ -113,11 +115,11 @@ def window_warnings(feels_like, rain_prob, uv, start, end):
     return notes
 
 
-def clothing_tips(feels_like, wind, rain_prob, uv, activity, hour):
+def clothing_tips(feels_like, wind, rain_prob, uv, activity, hour, dark=None):
     """O saatin havasına göre öneriler: [{"type": ..., "text": ...}].
     Her tür sadece o koşul varsa eklenir; gündüz ve gece metinleri farklıdır."""
     bike = activity == "bike"
-    night = is_dark(hour)
+    night = is_dark(hour) if dark is None else dark
     tips = []
 
     def add(kind, day_text, night_text=None):

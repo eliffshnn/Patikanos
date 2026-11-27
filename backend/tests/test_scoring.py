@@ -88,3 +88,17 @@ def test_best_window_ignores_night():
 
 def test_no_good_hours():
     assert best_window(TIMES, [6] * 24) is None
+
+def test_dark_flag_overrides_hour():
+    # Open-Meteo "karanlık" derse saat kuralı yerine o kullanılır
+    assert score_hour(20, 5, 0, 2, "bike", hour=12, dark=True) == 8
+    assert score_hour(20, 5, 0, 2, "bike", hour=17, dark=False) == 10
+
+
+def test_best_window_stays_in_daylight():
+    scores = [10] * 24
+    winter = [8 <= h < 16 for h in range(24)]       # kasımda gün ışığı kısa
+    assert window_label(TIMES, *best_window(TIMES, scores, daylight=winter)) == "08:00–10:00"
+    late = [h in (15, 16) for h in range(24)]
+    assert window_label(TIMES, *best_window(TIMES, scores, daylight=late)) == "15:00–17:00"
+    assert best_window(TIMES, scores, daylight=[False] * 24) is None

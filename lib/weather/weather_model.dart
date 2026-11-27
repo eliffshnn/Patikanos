@@ -36,6 +36,8 @@ class WeatherScore {
   final List<Tip> nowTips;
   final String? updatedAt;
   final bool stale;
+  final String? daylightStart;
+  final String? daylightEnd;
   final String? bestStart;
   final String? bestEnd;
   final List<String> warnings;
@@ -48,6 +50,8 @@ class WeatherScore {
     this.nowTips = const [],
     this.updatedAt,
     this.stale = false,
+    this.daylightStart,
+    this.daylightEnd,
     this.bestStart,
     this.bestEnd,
     required this.warnings,
@@ -64,6 +68,8 @@ class WeatherScore {
       nowTips: ((now?['tips'] as List?) ?? const []).map((t) => Tip.fromJson(t as Map<String, dynamic>)).toList(),
       updatedAt: json['updated_at'] as String?,
       stale: json['stale'] as bool? ?? false,
+      daylightStart: (json['daylight'] as Map?)?['start'] as String?,
+      daylightEnd: (json['daylight'] as Map?)?['end'] as String?,
       bestStart: best?['start'] as String?,
       bestEnd: best?['end'] as String?,
       warnings: (json['warnings'] as List).cast<String>(),

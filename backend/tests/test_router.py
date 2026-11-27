@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import app.weather.router as weather_router
+import app.weather.security as security
 
 
 def fake_hourly(days, feels_by_day=(18.0, 35.0)):
@@ -117,3 +118,53 @@ def test_week_returns_503_when_open_meteo_down(monkeypatch, client):
     monkeypatch.setattr(weather_router, "get_hourly_with_meta", broken)
     r = client.get("/weather/week", params={"lat": 37.21, "lon": 28.36, "activity": "bike"})
     assert r.status_code == 503
+
+
+def test_daylight_from_open_meteo_is_used(monkeypatch, client):
+    data = fake_hourly(1)
+    data["is_day"] = [1 if 8 <= h < 16 else 0 for h in range(24)]
+    monkeypatch.setattr(weather_router, "get_hourly_with_meta",
+                        lambda lat, lon, days=1: (data, 0.0, False))
+    body = client.get("/weather/score", params={"lat": 37.21, "lon": 28.36, "activity": "bike"}).json()
+    assert body["daylight"] == {"start": "08:00", "end": "16:00"}
+    assert body["hourly"][16]["score"] < body["hourly"][15]["score"]   # 16:00 artık karanlık
+    assert body["best_window"] == {"start": "08:00", "end": "10:00"}   # 07:00 değil
+
+
+def test_week_days_have_daylight(client):
+    days = client.get("/weather/week", params={"lat": 37.21, "lon": 28.36, "activity": "walk"}).json()["days"]
+    assert days[0]["daylight"] == {"start": "07:00", "end": "18:00"}  # is_day yoksa eski kural
+
+
+def test_rate_limit_returns_429(monkeypatch, client):
+    monkeypatch.setattr(security, "RATE_LIMIT", 3)
+    params = {"lat": 37.21, "lon": 28.36, "activity": "bike"}
+    codes = [client.get("/weather/score", params=params).status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+    r = client.get("/weather/week", params=params)
+    assert r.status_code == 429 and r.headers["Retry-After"] == "60"
+
+
+def test_broken_open_meteo_data_gives_clean_error(monkeypatch, client):
+    monkeypatch.setattr(weather_router, "get_hourly_with_meta",
+                        lambda lat, lon, days=1: ({"time": []}, 0.0, False))
+    r = client.get("/weather/score", params={"lat": 37.21, "lon": 28.36, "activity": "bike"})
+    assert r.status_code == 502
+    assert r.json() == {"detail": "Hava durumu verisi eksik geldi"}   # iç hata ayrıntısı yok
+
+
+def test_sunrise_sunset_are_used(monkeypatch, client):
+    data = fake_hourly(2)
+    data["_daily"] = {"time": ["2000-01-01", "2000-01-02"],
+                      "sunrise": ["2000-01-01T07:25", "2000-01-02T07:26"],
+                      "sunset": ["2000-01-01T17:15", "2000-01-02T17:14"]}
+    monkeypatch.setattr(weather_router, "get_hourly_with_meta",
+                        lambda lat, lon, days=1: (data, 0.0, False))
+    params = {"lat": 37.21, "lon": 28.36, "activity": "bike"}
+    body = client.get("/weather/score", params=params).json()
+    assert body["daylight"] == {"start": "07:25", "end": "17:15"}
+    is_day = [h["is_day"] for h in body["hourly"]]
+    assert is_day[7] is False and is_day[8] is True      # 07:00-08:00 güneş doğmadan başlıyor
+    assert is_day[16] is True and is_day[17] is False    # 17:00-18:00 gün batımından sonra bitiyor
+    tomorrow = client.get("/weather/score", params={**params, "day": "tomorrow"}).json()
+    assert tomorrow["daylight"] == {"start": "07:26", "end": "17:14"}

@@ -166,7 +166,8 @@ class _ActivitySection extends StatelessWidget {
           if (data.updatedAt != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: Text('Son güncelleme ${data.updatedAt}',
+              child: Text('Son güncelleme ${data.updatedAt}'
+                  '${data.daylightStart != null ? ' · Gün ışığı ${data.daylightStart}–${data.daylightEnd}' : ''}',
                   style: const TextStyle(fontSize: 12, color: Colors.black54)),
             ),
           Container(

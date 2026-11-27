@@ -35,14 +35,18 @@ def get_hourly_with_meta(lat, lon, days=1):
     params = {
         "latitude": lat,
         "longitude": lon,
-        "hourly": "apparent_temperature,wind_speed_10m,precipitation_probability,uv_index",
+        "hourly": "apparent_temperature,wind_speed_10m,precipitation_probability,uv_index,is_day",
+        "daily": "sunrise,sunset",
         "timezone": "Europe/Istanbul",
         "forecast_days": days,
     }
     try:
         response = httpx.get(URL, params=params, timeout=10)
         response.raise_for_status()
-        data = response.json()["hourly"]
+        body = response.json()
+        data = body["hourly"]
+        if "daily" in body:
+            data["_daily"] = body["daily"]  # gün doğumu/batımı
     except httpx.HTTPError:
         if hit is not None and now - hit[0] < STALE_MAX_SECONDS:
             return hit[1], hit[0], True
