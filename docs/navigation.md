@@ -86,7 +86,7 @@ cd docs/screenshots && for f in *.png; do sips -Z 1434 -s format jpeg -s formatO
 
 | Where | Action | Effect |
 |---|---|---|
-| Route card, route detail | ♥ button | Adds/removes the route from Favoriler (in memory, see `lib/data/favorites.dart`) |
+| Route card, route detail | ♥ button | Adds/removes the route from Favoriler; saved to `/users/{id}/favorites` when the user has an account, otherwise only on the device (`lib/data/favorites.dart`) |
 | Keşfet | Search box, filter chips | Filters the list in place |
 | Route detail | Start point tile | Copies coordinates to the clipboard |
 | Weather screen | 🔔 button | Sends a test notification after 5 seconds |
@@ -97,5 +97,5 @@ cd docs/screenshots && for f in *.png; do sips -Z 1434 -s format jpeg -s formatO
 | Screen | Owner | Status |
 |---|---|---|
 | Route lines on the map | Esma Gül Baş | `geometry` is still empty in the route data; only start points are shown |
-| Activity history (Geçmiş) | UI/UX | Removed from Favoriler in PR #44 until there is data to show |
-| Sign-in | Backend + UI/UX | Needed before favorites and preferences can sync to `/users/{id}/...` |
+| Activity history (Geçmiş) | UI/UX | Backend ready: `/users/{id}/history` and `/users/{id}/stats` (see `docs/backend-api.md`); screen not built yet |
+| Sign-in | Backend + UI/UX | Onboarding creates the account (`POST /users`); a separate sign-in for an existing account is not built yet |

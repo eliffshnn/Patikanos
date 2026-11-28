@@ -7,7 +7,7 @@ This plan describes what we test in Patikanos, who takes part, and how we run an
 | Level | Scope | Tool | When |
 |---|---|---|---|
 | Unit | Weather scoring, best window, clothing tips | `pytest` (`backend/tests/`) | Every backend change |
-| API | `/weather/score` with a mocked Open-Meteo (done); `/routes` and `/users/{id}/favorites` (to do, need a test database) | `pytest` + FastAPI `TestClient` | Every backend change |
+| API | `/weather/score` with a mocked Open-Meteo; `/routes`, `/users`, favorites, preferences, history and stats against a real PostGIS test database (`tests/test_api.py`, runs when `TEST_DATABASE_URL` is set, see `docs/backend-api.md`) | `pytest` + FastAPI `TestClient` | Every backend change |
 | Widget | Bottom navigation, route list (16 routes), adding a favorite | `flutter test` (`test/widget_test.dart`) | Every app change |
 | Manual device check | All screens on one iOS and one Android device | Simulator / emulator | Before each milestone demo |
 | Usability | Can new users complete the main tasks without help? | Moderated sessions (section 3) | After M3, again after fixes |
