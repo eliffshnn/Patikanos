@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/route_model.dart';
+import '../theme/app_theme.dart';
 import 'weather_model.dart';
 import 'weather_service.dart';
 
@@ -51,7 +52,7 @@ class RouteWeatherBadge extends StatelessWidget {
               Icon(Icons.wb_sunny_rounded, size: 14, color: color),
               const SizedBox(width: 3),
               Text('$score/10',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+                  style: AppText.caption.copyWith(fontWeight: FontWeight.w700, color: color)),
             ],
           ),
         );

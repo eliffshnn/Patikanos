@@ -157,6 +157,40 @@ class _ActivitySection extends StatelessWidget {
                 ],
               ),
             ),
+          if (data.stale)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.tint(AppColors.sunset),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.cloud_off_rounded, color: AppColors.sunset),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Hava servisine şu an ulaşılamıyor', style: AppText.label),
+                        const SizedBox(height: 2),
+                        Text('Son bilinen veri gösteriliyor (${data.updatedAt ?? '-'})', style: AppText.caption),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (data.updatedAt != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Son güncelleme ${data.updatedAt}'
+                '${data.daylightStart != null ? ' · Gün ışığı ${data.daylightStart}–${data.daylightEnd}' : ''}',
+                style: AppText.caption,
+              ),
+            ),
           // Onboarding'deki gibi: fotoğraf üzerinde buzlu cam skor paneli
           ClipRRect(
             borderRadius: BorderRadius.circular(24),

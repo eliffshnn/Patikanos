@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'data/favorites.dart';
 import 'data/user_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -16,6 +17,7 @@ Future<void> main() async {
     }
   });
   final onboarded = await Session.load();
+  Favorites.init(); // beklemeden: sunucudan çekme arka planda sürer
   runApp(MyApp(onboarded: onboarded));
 }
 

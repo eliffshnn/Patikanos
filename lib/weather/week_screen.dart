@@ -83,7 +83,7 @@ class _WeekScreenState extends State<WeekScreen> {
           return ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: days.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (context, i) {
               final d = days[i];
               final name = i == 0 ? 'Bugün' : (i == 1 ? 'Yarın' : _dayNames[d.date.weekday - 1]);
@@ -92,7 +92,7 @@ class _WeekScreenState extends State<WeekScreen> {
                   leading: CircleAvatar(
                     backgroundColor: scoreColor(d.maxScore),
                     child: Text('${d.maxScore}',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        style: AppText.label.copyWith(color: AppColors.onDark, fontWeight: FontWeight.w700)),
                   ),
                   title: Text('$name  ·  ${d.date.day}.${d.date.month}'),
                   subtitle: Text(d.bestStart != null

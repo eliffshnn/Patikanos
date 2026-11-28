@@ -4,6 +4,7 @@ import '../data/favorites.dart';
 import '../data/route_model.dart';
 import '../screens/route_detail_screen.dart';
 import '../theme/app_theme.dart';
+import '../weather/route_weather_badge.dart';
 import 'nature.dart';
 
 /// Rotanın aktivitesine göre küçük resim yerine kullanılan renkli kutu.
@@ -156,6 +157,7 @@ class RouteCard extends StatelessWidget {
                       InfoChip(icon: Icons.straighten_rounded, label: '${route.distanceKm.toStringAsFixed(1)} km'),
                       InfoChip(icon: Icons.trending_up_rounded, label: '${route.elevationGainM} m'),
                       InfoChip(icon: Icons.schedule_rounded, label: formatDuration(route.durationMin)),
+                      RouteWeatherBadge(route: route),
                     ],
                   ),
                 ],
@@ -210,7 +212,16 @@ class FavoriteButton extends StatelessWidget {
         final fav = ids.contains(routeId);
         return IconButton(
           tooltip: fav ? 'Favorilerden çıkar' : 'Favorilere ekle',
-          onPressed: () => Favorites.toggle(routeId),
+          onPressed: () async {
+            final saved = await Favorites.toggle(routeId);
+            if (!saved && context.mounted) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(const SnackBar(
+                  content: Text('Favori kaydedilemedi. Bağlantını kontrol edip tekrar dene.'),
+                ));
+            }
+          },
           icon: Icon(
             fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
             color: fav ? AppColors.sunset : color,
