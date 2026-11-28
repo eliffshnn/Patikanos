@@ -18,16 +18,11 @@ from app.weather.router import router as weather_router
 # The postgis Docker image does this already; a plain PostgreSQL does not.
 with engine.begin() as conn:
     conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
-...
-
-# PostGIS must be enabled before the routes table (geometry column) is created.
-# The postgis Docker image does this already; a plain PostgreSQL does not.
-with engine.begin() as conn:
-    conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
-# Create tables on startup (routes, users, favorites) if they do not exist yet
+# Create tables on startup (routes, users, favorites, history) if they do not exist yet
 Base.metadata.create_all(bind=engine)
 # B-2: an empty database gets the routes from docs/routes.geojson automatically
 seed_if_empty()
+
 app = FastAPI(title="Patikanos API")
 # Flutter web (Chrome) geliştirme sunucusu rastgele bir localhost portundan
 # istek atar; tarayıcı CORS izni olmadan bu istekleri engeller.
@@ -84,6 +79,7 @@ def get_route(route_id: str, db: Session = Depends(get_db)):
     if route is None:
         raise HTTPException(status_code=404, detail="Route not found")
     return route_to_feature(route)
+
 
 # ---------- Users, favorites & preferences (B-4, #26) ----------
 
@@ -170,7 +166,6 @@ def update_preferences(user_id: int, body: PreferencesIn, db: Session = Depends(
     return user.preferences
 
 
-
 # ---------- History & statistics (B-5) ----------
 
 class HistoryIn(BaseModel):
@@ -179,7 +174,7 @@ class HistoryIn(BaseModel):
     activity: Literal["walking", "cycling"] | None = None
     duration_min: Annotated[int, Field(gt=0, le=24 * 60)] | None = None
     weather_score: Annotated[int, Field(ge=0, le=10)] | None = None
-    completed_at: datetime | None = None  # defaults to now; send with a time zone, e.g. ...+03:00
+    completed_at: datetime | None = None  # defaults to now; send with a time zone, e.g. +03:00
 
 
 def history_to_dict(h: History, r: Route) -> dict:
