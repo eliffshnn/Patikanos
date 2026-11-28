@@ -86,6 +86,10 @@ class RouteRepository {
   /// docs/routes.geojson is used instead, so the app keeps working.
   static Future<List<TrailRoute>> load() => _cache ??= _read();
 
+  /// Her widget testi kendi sahte zamanında çalışır; önceki testin Future'ı orada tamamlanmaz.
+  @visibleForTesting
+  static void clearCache() => _cache = null;
+
   static Future<List<TrailRoute>> _read() async {
     try {
       return await _fromApi();

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/user_service.dart';
+import '../theme/app_theme.dart';
 
 import 'today_screen.dart';
 import 'explore_screen.dart';
@@ -15,7 +19,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
-  String _selectedActivity = 'Bisiklet';
+  String _selectedActivity = Session.current.value?.activity ?? 'Bisiklet';
 
   static const _exploreIndex = 1;
 
@@ -42,25 +46,23 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final pages = [
+      // Bugün fotoğrafla başlar; üst boşluğu kendisi ayarlar
       TodayScreen(
         selectedActivity: _selectedActivity,
         onActivitySelected: _onActivitySelected,
         onSeeAllRoutes: () => _onNavTapped(_exploreIndex),
       ),
-      const ExploreScreen(),
-      const MapScreen(),
-      FavoritesScreen(onExplore: () => _onNavTapped(_exploreIndex)),
-      const ProfileScreen(),
+      const _Plain(child: ExploreScreen()),
+      const _Plain(child: MapScreen()),
+      _Plain(child: FavoritesScreen(onExplore: () => _onNavTapped(_exploreIndex))),
+      const _Plain(child: ProfileScreen()),
     ];
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: IndexedStack(index: _selectedIndex, children: pages),
-      ),
+      body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
-          boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, -2))],
+          boxShadow: AppShadows.soft,
         ),
         child: NavigationBar(
           selectedIndex: _selectedIndex,
@@ -76,6 +78,21 @@ class _HomeScreenState extends State<HomeScreen> {
               .toList(),
         ),
       ),
+    );
+  }
+}
+
+/// Fotoğrafsız sekmeler: durum çubuğunun altında kalmaz, saat simgeleri koyu
+class _Plain extends StatelessWidget {
+  const _Plain({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: SafeArea(bottom: false, child: child),
     );
   }
 }
