@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
+from geoalchemy2 import Geography
 from geoalchemy2.shape import to_shape
 from pydantic import BaseModel, Field
 from shapely.geometry import mapping
@@ -73,6 +74,33 @@ def list_routes(activity: str | None = None, db: Session = Depends(get_db)):
         "type": "FeatureCollection",
         "features": [route_to_feature(r) for r in routes],
     }
+
+
+# MR-10 (#38): routes nearest to a point, measured by PostGIS on the globe.
+# Must be declared before /routes/{route_id}, otherwise "nearest" is read as an id.
+@app.get("/routes/nearest")
+def nearest_routes(
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lon: Annotated[float, Query(ge=-180, le=180)],
+    activity: Literal["walking", "cycling"] | None = None,
+    limit: Annotated[int, Query(ge=1, le=16)] = 3,
+    db: Session = Depends(get_db),
+):
+    # geography = distance in metres on the Earth's surface, not in degrees
+    here = func.ST_SetSRID(func.ST_MakePoint(lon, lat), 4326).cast(Geography)
+    start = func.ST_SetSRID(func.ST_MakePoint(Route.start_lon, Route.start_lat), 4326).cast(Geography)
+    distance_m = func.ST_Distance(start, here).label("distance_m")
+
+    query = select(Route, distance_m).order_by(distance_m).limit(limit)
+    if activity:
+        query = query.where(activity == any_(Route.activity))
+
+    features = []
+    for route, metres in db.execute(query).all():
+        feature = route_to_feature(route)
+        feature["properties"]["distance_from_you_km"] = round(metres / 1000, 1)
+        features.append(feature)
+    return {"type": "FeatureCollection", "features": features}
 
 
 @app.get("/routes/{route_id}")
