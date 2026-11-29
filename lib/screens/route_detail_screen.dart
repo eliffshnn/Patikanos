@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../data/route_model.dart';
 import '../theme/app_theme.dart';
 import '../weather/weather_screen.dart';
+import '../widgets/fire_risk_card.dart';
 import '../widgets/nature.dart';
 import '../widgets/route_card.dart';
 
@@ -141,6 +142,9 @@ class RouteDetailScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                // #30: orman yangını riski ve orman giriş yasağı
+                const SizedBox(height: 20),
+                FireRiskCard(route: route),
                 if (route.warnings.isNotEmpty) ...[
                   const SizedBox(height: 20),
                   Text('Uyarılar', style: Theme.of(context).textTheme.titleLarge),
