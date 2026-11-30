@@ -2,6 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'notification_settings.dart';
 import 'weather_model.dart';
 import 'weather_service.dart';
 
@@ -38,31 +39,38 @@ class NotificationService {
     );
   }
 
-  /// Bugünün kalan gündüz saatleri için saat başı bildirim + 21:00'de yarın önerisi.
-  static Future<void> scheduleAll(String activity) async {
+  /// Ayarlara göre (#53) bugünün kalan gündüz saatleri için saat başı bildirim
+  /// ve 21:00'de yarın önerisi kurar. Aktivite ekrandan değil ayarlardan gelir.
+  static Future<void> scheduleAll([String? screenActivity]) async {
+    final settings = await NotificationSettings.load();
     await init();
     await _plugin.cancelAll();
+    if (!settings.enabled) return;
 
+    final activity = settings.activity;
     final service = WeatherService();
-    final today = await service.getScore(
-        lat: WeatherService.muglaLat, lon: WeatherService.muglaLon, activity: activity);
-    final tomorrow = await service.getScore(
-        lat: WeatherService.muglaLat, lon: WeatherService.muglaLon, activity: activity, day: 'tomorrow');
-
+    final now = tz.TZDateTime.now(tz.local);
     final emoji = activity == 'bike' ? '🚲' : '🚶';
     final name = activity == 'bike' ? 'Bisiklet' : 'Yürüyüş';
-    final now = tz.TZDateTime.now(tz.local);
 
-    for (final h in today.hourly) {
-      final hour = int.parse(h.time.substring(0, 2));
-      if (hour < 6 || hour >= 21) continue;
-      final at = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour);
-      if (!at.isAfter(now)) continue;
-      await _schedule(hour, at, '$emoji ${h.time} · $name ${h.score}/10', _hourMessage(h));
+    final slots = settings.hourlySlots(afterHour: now.hour);
+    if (slots.isNotEmpty) {
+      final today = await service.getScore(
+          lat: WeatherService.muglaLat, lon: WeatherService.muglaLon, activity: activity);
+      for (final h in today.hourly) {
+        final hour = int.parse(h.time.substring(0, 2));
+        if (!slots.contains(hour)) continue;
+        final at = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour);
+        if (!at.isAfter(now)) continue;
+        await _schedule(hour, at, '$emoji ${h.time} · $name ${h.score}/10', _hourMessage(h));
+      }
     }
 
-    final evening = tz.TZDateTime(tz.local, now.year, now.month, now.day, 21);
-    if (evening.isAfter(now)) {
+    final evening = tz.TZDateTime(
+        tz.local, now.year, now.month, now.day, NotificationSettings.eveningHour);
+    if (settings.sendEvening && evening.isAfter(now)) {
+      final tomorrow = await service.getScore(
+          lat: WeatherService.muglaLat, lon: WeatherService.muglaLon, activity: activity, day: 'tomorrow');
       final body = tomorrow.bestStart == null
           ? 'Yarın ${name.toLowerCase()} için uygun saat görünmüyor.'
           : 'Yarın ${tomorrow.bestStart}–${tomorrow.bestEnd} ${name.toLowerCase()} için ideal.';

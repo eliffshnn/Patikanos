@@ -9,6 +9,9 @@ class WeatherService {
   static const muglaLat = 37.21;
   static const muglaLon = 28.36;
 
+  /// Testlerde sahte (MockClient) ile değiştirilir.
+  static http.Client client = http.Client();
+
   Future<WeatherScore> getScore({
     required double lat,
     required double lon,
@@ -21,7 +24,7 @@ class WeatherService {
       'activity': activity,
       'day': day,
     });
-    final response = await http.get(uri).timeout(const Duration(seconds: 10));
+    final response = await client.get(uri).timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
       throw Exception('Sunucu hatası (${response.statusCode})');
     }

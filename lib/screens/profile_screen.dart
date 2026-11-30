@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/favorites.dart';
 import '../theme/app_theme.dart';
+import '../weather/notification_settings_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -75,7 +76,7 @@ class ProfileScreen extends StatelessWidget {
           children: [
             _SettingsRow(icon: Icons.directions_bike_rounded, label: 'Aktivite tercihi', value: 'Bisiklet'),
             _SettingsRow(icon: Icons.thermostat_rounded, label: 'Sıcaklık birimi', value: '°C'),
-            _SettingsRow(icon: Icons.notifications_none_rounded, label: 'Bildirimler', value: 'Açık'),
+            NotificationSettingsRow(),
             _SettingsRow(icon: Icons.language_rounded, label: 'Dil', value: 'Türkçe'),
           ],
         ),
