@@ -180,8 +180,13 @@ class RouteRepository {
     return best;
   }
 
-  static Future<List<TrailRoute>> _fromAsset() async =>
-      _parse(await rootBundle.loadString('docs/routes.geojson'));
+  // load + utf8.decode instead of rootBundle.loadString: loadString decodes files
+  // over 50 KB in a background isolate, which never finishes in widget tests.
+  // With the GPX route lines (#32) routes.geojson is well over 50 KB.
+  static Future<List<TrailRoute>> _fromAsset() async {
+    final data = await rootBundle.load('docs/routes.geojson');
+    return _parse(utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes)));
+  }
 
   // The API and the bundled file use the same GeoJSON FeatureCollection format.
   static List<TrailRoute> _parse(String raw) {
