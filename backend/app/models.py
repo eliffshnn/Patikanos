@@ -43,3 +43,18 @@ class Favorite(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     route_id: Mapped[str] = mapped_column(ForeignKey("routes.id"), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+
+class History(Base):
+    """A route the user has completed (B-5). Shown on the history screen and
+    summed up for the profile statistics."""
+    __tablename__ = "history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    route_id: Mapped[str] = mapped_column(ForeignKey("routes.id"))
+    activity: Mapped[str] = mapped_column(String(20))  # walking | cycling
+    completed_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    duration_min: Mapped[int | None] = mapped_column(Integer)  # how long it actually took
+    weather_score: Mapped[int | None] = mapped_column(Integer)  # 0-10 score at that time

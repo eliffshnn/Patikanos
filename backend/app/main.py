@@ -1,24 +1,28 @@
-from fastapi import Depends, FastAPI, HTTPException, Response
-from geoalchemy2.shape import to_shape
-from shapely.geometry import mapping
-from sqlalchemy import select, text
-from sqlalchemy.orm import Session
-from app.weather.router import router as weather_router
-from fastapi.middleware.cors import CORSMiddleware
-from app.db import Base, engine, get_db
-from pydantic import BaseModel
+from datetime import datetime, timezone
+from typing import Annotated, Literal
 
-from app.models import Favorite, Route, User
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi.middleware.cors import CORSMiddleware
+from geoalchemy2.shape import to_shape
+from pydantic import BaseModel, Field
+from shapely.geometry import mapping
+from sqlalchemy import any_, func, select, text
+from sqlalchemy.orm import Session
+
+from app.db import Base, engine, get_db
+from app.models import Favorite, History, Route, User
 from app.seed_routes import seed_if_empty
+from app.weather.router import router as weather_router
 
 # PostGIS must be enabled before the routes table (geometry column) is created.
 # The postgis Docker image does this already; a plain PostgreSQL does not.
 with engine.begin() as conn:
     conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
-# Create tables on startup (routes, users, favorites) if they do not exist yet
+# Create tables on startup (routes, users, favorites, history) if they do not exist yet
 Base.metadata.create_all(bind=engine)
 # B-2: an empty database gets the routes from docs/routes.geojson automatically
 seed_if_empty()
+
 app = FastAPI(title="Patikanos API")
 # Flutter web (Chrome) geliştirme sunucusu rastgele bir localhost portundan
 # istek atar; tarayıcı CORS izni olmadan bu istekleri engeller.
@@ -61,7 +65,7 @@ def health():
 def list_routes(activity: str | None = None, db: Session = Depends(get_db)):
     query = select(Route)
     if activity:
-        query = query.where(Route.activity.any(activity))
+        query = query.where(activity == any_(Route.activity))
     routes = db.scalars(query).all()
     return {
         "type": "FeatureCollection",
@@ -75,6 +79,7 @@ def get_route(route_id: str, db: Session = Depends(get_db)):
     if route is None:
         raise HTTPException(status_code=404, detail="Route not found")
     return route_to_feature(route)
+
 
 # ---------- Users, favorites & preferences (B-4, #26) ----------
 
@@ -159,3 +164,118 @@ def update_preferences(user_id: int, body: PreferencesIn, db: Session = Depends(
     user.preferences = body.preferences
     db.commit()
     return user.preferences
+
+
+# ---------- History & statistics (B-5) ----------
+
+class HistoryIn(BaseModel):
+    route_id: str
+    # Optional for routes with a single activity; required when a route is both
+    activity: Literal["walking", "cycling"] | None = None
+    duration_min: Annotated[int, Field(gt=0, le=24 * 60)] | None = None
+    weather_score: Annotated[int, Field(ge=0, le=10)] | None = None
+    completed_at: datetime | None = None  # defaults to now; send with a time zone, e.g. +03:00
+
+
+def history_to_dict(h: History, r: Route) -> dict:
+    return {
+        "id": h.id,
+        "route_id": r.id,
+        "route_name": r.name,
+        "region": r.region,
+        "activity": h.activity,
+        "distance_km": r.distance_km,
+        "completed_at": h.completed_at.isoformat(timespec="minutes") + "Z",  # UTC
+        "duration_min": h.duration_min,
+        "weather_score": h.weather_score,
+    }
+
+
+@app.post("/users/{user_id}/history", status_code=201)
+def add_history(user_id: int, body: HistoryIn, db: Session = Depends(get_db)):
+    get_user_or_404(user_id, db)
+    route = db.get(Route, body.route_id)
+    if route is None:
+        raise HTTPException(status_code=404, detail="Route not found")
+
+    activity = body.activity
+    if activity is None:
+        if len(route.activity) != 1:
+            raise HTTPException(status_code=422, detail="activity is required for this route")
+        activity = route.activity[0]
+    elif activity not in route.activity:
+        raise HTTPException(status_code=422, detail=f"Route does not support {activity}")
+
+    entry = History(
+        user_id=user_id,
+        route_id=route.id,
+        activity=activity,
+        duration_min=body.duration_min,
+        weather_score=body.weather_score,
+    )
+    if body.completed_at is not None:
+        # Stored as UTC without a time zone, like the server default now()
+        t = body.completed_at
+        entry.completed_at = t.astimezone(timezone.utc).replace(tzinfo=None) if t.tzinfo else t
+    db.add(entry)
+    db.commit()
+    db.refresh(entry)
+    return history_to_dict(entry, route)
+
+
+@app.get("/users/{user_id}/history")
+def list_history(
+    user_id: int,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    db: Session = Depends(get_db),
+):
+    get_user_or_404(user_id, db)
+    rows = db.execute(
+        select(History, Route)
+        .join(Route, Route.id == History.route_id)
+        .where(History.user_id == user_id)
+        .order_by(History.completed_at.desc(), History.id.desc())
+        .limit(limit)
+    ).all()
+    return [history_to_dict(h, r) for h, r in rows]
+
+
+@app.delete("/users/{user_id}/history/{entry_id}", status_code=204)
+def remove_history(user_id: int, entry_id: int, db: Session = Depends(get_db)):
+    entry = db.get(History, entry_id)
+    if entry is None or entry.user_id != user_id:
+        raise HTTPException(status_code=404, detail="History entry not found")
+    db.delete(entry)
+    db.commit()
+    return Response(status_code=204)
+
+
+@app.get("/users/{user_id}/stats")
+def get_stats(user_id: int, db: Session = Depends(get_db)):
+    """Totals for the profile screen: how many routes, how far, how long."""
+    get_user_or_404(user_id, db)
+    count, km, minutes, distinct = db.execute(
+        select(
+            func.count(History.id),
+            func.coalesce(func.sum(Route.distance_km), 0),
+            func.coalesce(func.sum(History.duration_min), 0),
+            func.count(func.distinct(History.route_id)),
+        )
+        .join(Route, Route.id == History.route_id)
+        .where(History.user_id == user_id)
+    ).one()
+    by_activity = dict(
+        db.execute(
+            select(History.activity, func.count(History.id))
+            .where(History.user_id == user_id)
+            .group_by(History.activity)
+        ).all()
+    )
+    return {
+        "completed": count,
+        "distinct_routes": distinct,
+        "total_km": round(float(km), 1),
+        "total_minutes": int(minutes),
+        "walking": by_activity.get("walking", 0),
+        "cycling": by_activity.get("cycling", 0),
+    }

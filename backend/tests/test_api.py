@@ -26,8 +26,7 @@ def client():
     # Start from an empty database: importing app.main creates the tables
     # and seeds the 16 routes from docs/routes.geojson.
     with engine.begin() as conn:
-        conn.execute(text("DROP TABLE IF EXISTS favorites, users, routes CASCADE"))
-
+        conn.execute(text("DROP TABLE IF EXISTS history, favorites, users, routes CASCADE"))
     from app.main import app
 
     with TestClient(app) as c:
@@ -42,7 +41,7 @@ def clean_users(client):
     from app.db import engine
 
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE favorites, users RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE history, favorites, users RESTART IDENTITY CASCADE"))
 
 
 def new_user(client, email="tuba@example.com"):
@@ -172,3 +171,109 @@ def test_preferences_default_empty_then_update(client):
 def test_preferences_of_unknown_user_is_404(client):
     assert client.get("/users/999/preferences").status_code == 404
     assert client.put("/users/999/preferences", json={"preferences": {}}).status_code == 404
+
+
+
+# ---------- history & stats (B-5) ----------
+
+def route_with(client, activities):
+    """First route whose activity list is exactly `activities`."""
+    for f in client.get("/routes").json()["features"]:
+        if sorted(f["properties"]["activity"]) == sorted(activities):
+            return f["properties"]
+    pytest.skip(f"no route with activity {activities} in routes.geojson")
+
+
+def test_history_add_and_list_newest_first(client):
+    uid = new_user(client)
+    walk = route_with(client, ["walking"])
+
+    r = client.post(f"/users/{uid}/history", json={
+        "route_id": walk["id"], "duration_min": 95, "weather_score": 8,
+        "completed_at": "2026-11-20T10:00:00+03:00",
+    })
+    assert r.status_code == 201
+    first = r.json()
+    assert first["activity"] == "walking"  # taken from the route
+    assert first["route_name"] == walk["name"]
+    assert first["completed_at"] == "2026-11-20T07:00Z"  # stored as UTC
+
+    client.post(f"/users/{uid}/history", json={
+        "route_id": walk["id"], "completed_at": "2026-11-25T09:00:00+03:00",
+    })
+    entries = client.get(f"/users/{uid}/history").json()
+    assert [e["completed_at"] for e in entries] == ["2026-11-25T06:00Z", "2026-11-20T07:00Z"]
+
+
+def test_history_without_date_uses_now(client):
+    uid = new_user(client)
+    walk = route_with(client, ["walking"])
+    r = client.post(f"/users/{uid}/history", json={"route_id": walk["id"]})
+    assert r.status_code == 201
+    assert r.json()["completed_at"].endswith("Z")
+
+
+def test_history_limit(client):
+    uid = new_user(client)
+    walk = route_with(client, ["walking"])
+    for _ in range(3):
+        client.post(f"/users/{uid}/history", json={"route_id": walk["id"]})
+    assert len(client.get(f"/users/{uid}/history", params={"limit": 2}).json()) == 2
+    assert client.get(f"/users/{uid}/history", params={"limit": 0}).status_code == 422
+
+
+def test_history_activity_must_match_route(client):
+    uid = new_user(client)
+    walk = route_with(client, ["walking"])
+    r = client.post(f"/users/{uid}/history", json={"route_id": walk["id"], "activity": "cycling"})
+    assert r.status_code == 422
+
+
+def test_history_rejects_bad_values(client):
+    uid = new_user(client)
+    walk = route_with(client, ["walking"])
+    for bad in ({"duration_min": 0}, {"duration_min": 2000}, {"weather_score": 11},
+                {"activity": "swimming"}):
+        r = client.post(f"/users/{uid}/history", json={"route_id": walk["id"], **bad})
+        assert r.status_code == 422, bad
+
+
+def test_history_unknown_route_or_user_is_404(client):
+    uid = new_user(client)
+    assert client.post(f"/users/{uid}/history", json={"route_id": "R99"}).status_code == 404
+    assert client.post("/users/999/history", json={"route_id": "R07"}).status_code == 404
+    assert client.get("/users/999/history").status_code == 404
+
+
+def test_history_delete_only_own_entry(client):
+    a = new_user(client, "a@example.com")
+    b = new_user(client, "b@example.com")
+    walk = route_with(client, ["walking"])
+    entry = client.post(f"/users/{a}/history", json={"route_id": walk["id"]}).json()
+
+    assert client.delete(f"/users/{b}/history/{entry['id']}").status_code == 404
+    assert client.delete(f"/users/{a}/history/{entry['id']}").status_code == 204
+    assert client.get(f"/users/{a}/history").json() == []
+
+
+def test_stats(client):
+    uid = new_user(client)
+    assert client.get(f"/users/{uid}/stats").json() == {
+        "completed": 0, "distinct_routes": 0, "total_km": 0.0,
+        "total_minutes": 0, "walking": 0, "cycling": 0,
+    }
+
+    walk = route_with(client, ["walking"])
+    client.post(f"/users/{uid}/history", json={"route_id": walk["id"], "duration_min": 60})
+    client.post(f"/users/{uid}/history", json={"route_id": walk["id"], "duration_min": 30})
+
+    stats = client.get(f"/users/{uid}/stats").json()
+    assert stats["completed"] == 2
+    assert stats["distinct_routes"] == 1
+    assert stats["total_km"] == round(2 * walk["distance_km"], 1)
+    assert stats["total_minutes"] == 90
+    assert (stats["walking"], stats["cycling"]) == (2, 0)
+
+
+def test_stats_of_unknown_user_is_404(client):
+    assert client.get("/users/999/stats").status_code == 404
