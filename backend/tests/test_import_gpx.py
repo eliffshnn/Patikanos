@@ -1,7 +1,6 @@
 """Tests for the GPX → routes.geojson import (MR-3, #32). No database needed."""
 import json
 import math
-import shutil
 from pathlib import Path
 
 import pytest
@@ -38,8 +37,12 @@ def write_gpx(path, pts, tag="trkpt", ns=GPX_NS):
 
 @pytest.fixture
 def work(tmp_path):
+    # Start from a copy without lines, whatever the repo file currently has
+    data = json.loads(ROUTES.read_text("utf-8"))
+    for f in data["features"]:
+        f["geometry"] = None
     geojson = tmp_path / "routes.geojson"
-    shutil.copy(ROUTES, geojson)
+    geojson.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     gpx_dir = tmp_path / "gpx"
     gpx_dir.mkdir()
     props = {f["properties"]["id"]: f["properties"] for f in json.loads(geojson.read_text("utf-8"))["features"]}
@@ -136,3 +139,28 @@ def test_read_gpx_rejects_empty(tmp_path):
     write_gpx(p, [])
     with pytest.raises(ValueError):
         read_gpx(p)
+
+
+def test_set_start_moves_start_to_first_gpx_point(work):
+    gpx_dir, geojson, props = work
+    old = props["R01"]["start"]
+    # line begins about 1 km east of the hand-picked start point
+    begin = (old[0] + 0.0113, old[1])
+    write_gpx(gpx_dir / "R01.gpx", straight_line(begin, props["R01"]["distance_km"]))
+
+    s = add_lines(gpx_dir, geojson, set_start=True)
+
+    f = features(geojson)["R01"]
+    assert f["properties"]["start"] == [round(begin[0], 5), round(begin[1], 5)]
+    assert f["properties"]["start"] == f["geometry"]["coordinates"][0]
+    assert s["moved_km"]["R01"] == pytest.approx(1.0, abs=0.05)
+    assert "R01" not in s["warnings"]  # old start is not used as a check any more
+
+
+def test_without_set_start_the_start_point_stays(work):
+    gpx_dir, geojson, props = work
+    old = props["R01"]["start"]
+    write_gpx(gpx_dir / "R01.gpx", straight_line((old[0] + 0.0113, old[1]), props["R01"]["distance_km"]))
+    s = add_lines(gpx_dir, geojson)
+    assert features(geojson)["R01"]["properties"]["start"] == old
+    assert s["moved_km"] == {}
