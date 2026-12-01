@@ -173,8 +173,7 @@ class _NotificationSettingsRowState extends State<NotificationSettingsRow> {
           decoration: BoxDecoration(color: AppColors.seaLight, borderRadius: BorderRadius.circular(10)),
           child: const Icon(Icons.notifications_none_rounded, size: 20, color: AppColors.sea),
         ),
-        title: const Text('Bildirimler',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink)),
+        title: const Text('Bildirimler', style: AppText.body),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

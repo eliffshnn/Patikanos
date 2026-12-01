@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../data/favorites.dart';
+import '../data/user_service.dart';
 import '../theme/app_theme.dart';
 import '../weather/notification_settings_screen.dart';
+import 'onboarding_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -31,26 +33,33 @@ class ProfileScreen extends StatelessWidget {
                     height: 64,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.18),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 2),
+                      color: AppColors.glass,
+                      border: Border.all(color: AppColors.glassBorder, width: 2),
                     ),
-                    child: const Icon(Icons.person_rounded, size: 34, color: Colors.white),
+                    child: const Icon(Icons.person_rounded, size: 34, color: AppColors.onDark),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Ayşe Yılmaz',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'ayse@example.com',
-                          style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.8)),
-                        ),
-                      ],
+                    child: ValueListenableBuilder<SessionData?>(
+                      valueListenable: Session.current,
+                      builder: (context, session, _) {
+                        final name = session?.name ?? '';
+                        final email = session?.email ?? '';
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name.isEmpty ? 'Misafir' : name,
+                              style: AppText.title.copyWith(color: AppColors.onDark),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              session?.userId == null ? '${email.isEmpty ? '' : '$email · '}Hesap oluşturulmadı' : email,
+                              style: AppText.caption.copyWith(color: AppColors.onDarkMuted),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -72,12 +81,19 @@ class ProfileScreen extends StatelessWidget {
         const SizedBox(height: 24),
         Text('Tercihler', style: textTheme.titleLarge),
         const SizedBox(height: 10),
-        const _SettingsGroup(
+        _SettingsGroup(
           children: [
-            _SettingsRow(icon: Icons.directions_bike_rounded, label: 'Aktivite tercihi', value: 'Bisiklet'),
-            _SettingsRow(icon: Icons.thermostat_rounded, label: 'Sıcaklık birimi', value: '°C'),
-            NotificationSettingsRow(),
-            _SettingsRow(icon: Icons.language_rounded, label: 'Dil', value: 'Türkçe'),
+            ValueListenableBuilder<SessionData?>(
+              valueListenable: Session.current,
+              builder: (context, session, _) => _SettingsRow(
+                icon: Icons.directions_bike_rounded,
+                label: 'Aktivite tercihi',
+                value: session?.activity ?? 'Bisiklet',
+              ),
+            ),
+            const _SettingsRow(icon: Icons.thermostat_rounded, label: 'Sıcaklık birimi', value: '°C'),
+            const NotificationSettingsRow(),
+            const _SettingsRow(icon: Icons.language_rounded, label: 'Dil', value: 'Türkçe'),
           ],
         ),
         const SizedBox(height: 24),
@@ -91,18 +107,43 @@ class ProfileScreen extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         OutlinedButton.icon(
-          onPressed: () {},
+          onPressed: () => _logout(context),
           icon: const Icon(Icons.logout_rounded),
           label: const Text('Çıkış yap'),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.bad,
-            side: BorderSide(color: AppColors.bad.withValues(alpha: 0.5)),
+            side: const BorderSide(color: AppColors.bad),
             minimumSize: const Size.fromHeight(52),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            textStyle: AppText.button,
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _logout(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Çıkış yapılsın mı?'),
+        content: const Text('Bu cihazdaki adın, e-postan ve tercihlerin silinir. Uygulama baştan başlar.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.bad),
+            child: const Text('Çıkış yap'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    await Session.clear();
+    if (!context.mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+      (_) => false,
     );
   }
 }
@@ -120,14 +161,14 @@ class _Stat extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.14),
+          color: AppColors.glass,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           children: [
-            Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
+            Text(value, style: AppText.section.copyWith(color: AppColors.onDark)),
             const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.8))),
+            Text(label, style: AppText.caption.copyWith(color: AppColors.onDarkMuted)),
           ],
         ),
       ),
@@ -172,7 +213,7 @@ class _SettingsRow extends StatelessWidget {
         decoration: BoxDecoration(color: AppColors.seaLight, borderRadius: BorderRadius.circular(10)),
         child: Icon(icon, size: 20, color: AppColors.sea),
       ),
-      title: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink)),
+      title: Text(label, style: AppText.body),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
