@@ -1,7 +1,7 @@
 from fastapi import Depends, FastAPI, HTTPException, Response
 from geoalchemy2.shape import to_shape
 from shapely.geometry import mapping
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from app.weather.router import router as weather_router
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,9 +9,16 @@ from app.db import Base, engine, get_db
 from pydantic import BaseModel
 
 from app.models import Favorite, Route, User
+from app.seed_routes import seed_if_empty
 
+# PostGIS must be enabled before the routes table (geometry column) is created.
+# The postgis Docker image does this already; a plain PostgreSQL does not.
+with engine.begin() as conn:
+    conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
 # Create tables on startup (routes, users, favorites) if they do not exist yet
 Base.metadata.create_all(bind=engine)
+# B-2: an empty database gets the routes from docs/routes.geojson automatically
+seed_if_empty()
 app = FastAPI(title="Patikanos API")
 # Flutter web (Chrome) geliştirme sunucusu rastgele bir localhost portundan
 # istek atar; tarayıcı CORS izni olmadan bu istekleri engeller.

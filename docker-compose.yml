@@ -11,17 +11,21 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U patikanos -d patikanos"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U patikanos -d patikanos"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   api:
     build: ./backend
+    restart: on-failure
     environment:
-        DATABASE_URL: postgresql+psycopg2://patikanos:patikanos@db:5432/patikanos
+      DATABASE_URL: postgresql+psycopg2://patikanos:patikanos@db:5432/patikanos
     ports:
       - "8000:8000"
+    volumes:
+      # routes.geojson for automatic seeding when the routes table is empty
+      - ./docs:/docs:ro
     depends_on:
       db:
         condition: service_healthy
