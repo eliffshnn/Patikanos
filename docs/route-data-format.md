@@ -38,7 +38,7 @@ This document defines how a route is stored and exchanged in Patikanos. The map 
 | Zorluk | difficulty | `Kolay` → 1, `Orta` → 2, `Zor` → 3 |
 | Link | source_url | as is |
 | – | start_lat, start_lon | to be added (issue #21) |
-| – | geom | from each route's GPX file, converted to GeoJSON (MR-3) |
+| – | geom | from each route's GPX file: `python -m app.import_gpx ../docs/gpx ../docs/routes.geojson` (MR-3, see [gpx/README.md](gpx/README.md)) |
 
 `start_lat` and `start_lon` are required in the database, so issue #21 must be completed before the routes are imported (#28).
 

@@ -150,6 +150,17 @@ class RouteMapPreview extends StatelessWidget {
                     userAgentPackageName: 'com.example.patikanos',
                     tileDisplay: const TileDisplay.instantaneous(),
                   ),
+                  // #32: GPX'ten eklenmiş rota çizgisi varsa
+                  if (route.line.length >= 2)
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: route.line,
+                          strokeWidth: 4,
+                          color: cycling ? AppColors.sea : AppColors.pine,
+                        ),
+                      ],
+                    ),
                   if (showMarker)
                     MarkerLayer(
                       markers: [

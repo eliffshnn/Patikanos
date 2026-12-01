@@ -17,7 +17,8 @@ void main() {
     final files = Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
-        .where((f) => f.path.endsWith('.dart') && !f.path.startsWith('lib/theme/'));
+        .where((f) => f.path.endsWith('.dart') && !f.path.replaceAll('\\', '/').startsWith('lib/theme/'));
+        
 
     for (final file in files) {
       final lines = file.readAsLinesSync();

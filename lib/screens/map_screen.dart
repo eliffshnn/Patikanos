@@ -4,12 +4,15 @@ import 'package:latlong2/latlong.dart';
 
 import '../data/route_model.dart';
 import '../theme/app_theme.dart';
+import '../weather/location_service.dart';
 import '../widgets/nature.dart';
 import '../widgets/route_card.dart';
 import 'route_detail_screen.dart';
 
 /// Harita ekranı (#34): Muğla haritası, 16 rotanın başlangıç noktaları
 /// ve OpenStreetMap atfı (#35). Rotalar RouteRepository'den okunur.
+/// GPX'ten eklenen rota çizgileri (#32) işaretlerin altında çizilir;
+/// "En yakın rota" butonu (#38) kullanıcıya en yakın başlangıç noktasını bulur.
 class MapScreen extends StatelessWidget {
   const MapScreen({super.key});
 
@@ -110,10 +113,30 @@ class MapScreen extends StatelessWidget {
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.example.patikanos',
                 ),
+                // #32: rota çizgileri (çizgisi olmayan rotalar sadece işaretle görünür)
+                PolylineLayer(
+                  polylines: [
+                    for (final r in routes)
+                      if (r.line.length >= 2)
+                        Polyline(
+                          points: r.line,
+                          strokeWidth: 4,
+                          color: r.isCycling && !r.isWalking ? AppColors.sea : AppColors.pine,
+                        ),
+                  ],
+                ),
                 _ClusteredMarkers(
                   routes: routes,
                   pointOf: _start,
                   onRouteTap: (r) => _showRoute(context, r),
+                ),
+                // #38: kullanıcıya en yakın rota
+                Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: _NearestRouteButton(onFound: (r) => _showRoute(context, r)),
+                  ),
                 ),
                 // #35: OpenStreetMap atfı
                 Align(
@@ -212,6 +235,73 @@ class _ClusteredMarkers extends StatelessWidget {
       lon += p.longitude;
     }
     return LatLng(lat / points.length, lon / points.length);
+  }
+}
+
+/// Konumu alır (izin yoksa ya da Muğla dışındaysa Muğla merkez), en yakın rotayı
+/// bulur, haritayı konum ile rotanın arasına sığdırır ve rotanın kartını açar.
+class _NearestRouteButton extends StatefulWidget {
+  const _NearestRouteButton({required this.onFound});
+
+  final ValueChanged<TrailRoute> onFound;
+
+  @override
+  State<_NearestRouteButton> createState() => _NearestRouteButtonState();
+}
+
+class _NearestRouteButtonState extends State<_NearestRouteButton> {
+  bool _busy = false;
+
+  Future<void> _find() async {
+    final map = MapController.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _busy = true);
+    try {
+      final place = await currentOrMugla();
+      final nearest = await RouteRepository.nearest(place.lat, place.lon);
+      if (!mounted || nearest == null) return;
+      final route = nearest.route;
+      map.fitCamera(
+        CameraFit.coordinates(
+          coordinates: [LatLng(place.lat, place.lon), LatLng(route.startLat, route.startLon)],
+          padding: const EdgeInsets.fromLTRB(60, 140, 60, 80),
+          maxZoom: 13,
+        ),
+      );
+      final from = place.name == mugla.name ? 'Muğla merkeze' : 'Konumuna';
+      messenger?.showSnackBar(SnackBar(
+        content: Text('$from en yakın rota: ${route.name} (${nearest.km.toStringAsFixed(1)} km)'),
+      ));
+      widget.onFound(route);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      elevation: 3,
+      borderRadius: BorderRadius.circular(24),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: _busy ? null : _find,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _busy
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.near_me_rounded, size: 18, color: AppColors.pine),
+              const SizedBox(width: 6),
+              const Text('En yakın rota', style: AppText.label),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

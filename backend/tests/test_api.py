@@ -277,3 +277,51 @@ def test_stats(client):
 
 def test_stats_of_unknown_user_is_404(client):
     assert client.get("/users/999/stats").status_code == 404
+
+# ---------- nearest routes (MR-10, #38) ----------
+
+def test_nearest_route_from_kotekli_campus(client):
+    # MSKÜ Kötekli kampüsü yakını; en yakın başlangıç noktası R12 Kötekli turu
+    data = client.get("/routes/nearest", params={"lat": 37.165, "lon": 28.37}).json()
+    assert data["type"] == "FeatureCollection"
+    assert len(data["features"]) == 3  # default limit
+    first = data["features"][0]["properties"]
+    assert first["id"] == "R12"
+    assert first["distance_from_you_km"] < 3
+
+
+def test_nearest_routes_are_sorted_by_distance(client):
+    data = client.get("/routes/nearest", params={"lat": 36.73, "lon": 27.68, "limit": 16}).json()
+    distances = [f["properties"]["distance_from_you_km"] for f in data["features"]]
+    assert len(distances) == 16
+    assert distances == sorted(distances)
+    assert data["features"][0]["properties"]["id"] == "R16"  # Datça – Kargı Plajı
+
+
+def test_nearest_route_filtered_by_activity(client):
+    # Datça'daki iki rota bisiklet; yürüyüş istenince onlar gelmemeli
+    data = client.get("/routes/nearest", params={"lat": 36.73, "lon": 27.68, "activity": "walking"}).json()
+    assert data["features"]
+    assert all("walking" in f["properties"]["activity"] for f in data["features"])
+
+
+def test_nearest_route_distance_is_in_kilometres(client):
+    # R07 Toparlar Şelalesi başlangıcının kendisi: mesafe ~0 km
+    data = client.get("/routes/nearest", params={"lat": 36.99851, "lon": 28.63789, "limit": 1}).json()
+    assert data["features"][0]["properties"]["id"] == "R07"
+    assert data["features"][0]["properties"]["distance_from_you_km"] == 0.0
+
+
+@pytest.mark.parametrize("params", [
+    {"lat": 95, "lon": 28.3},
+    {"lat": 37, "lon": 200},
+    {"lon": 28.3},
+    {"lat": 37, "lon": 28.3, "limit": 0},
+    {"lat": 37, "lon": 28.3, "activity": "running"},
+])
+def test_nearest_route_rejects_bad_input(client, params):
+    assert client.get("/routes/nearest", params=params).status_code == 422
+
+
+def test_nearest_does_not_shadow_route_detail(client):
+    assert client.get("/routes/R07").json()["properties"]["id"] == "R07"

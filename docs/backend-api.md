@@ -18,6 +18,7 @@ On startup the API enables PostGIS, creates missing tables and, if the `routes` 
 |---|---|---|---|---|
 | GET | `/health` | – | `{"status": "ok"}` | – |
 | GET | `/routes` | `?activity=walking\|cycling` (optional) | GeoJSON `FeatureCollection` | – |
+| GET | `/routes/nearest` | `lat, lon`, `?activity=walking\|cycling`, `?limit=1..16` (default 3) | `FeatureCollection` nearest first, each with `distance_from_you_km` | 422 |
 | GET | `/routes/{id}` | – | GeoJSON `Feature` | 404 |
 | POST | `/users` | `{"name", "email"}` | 201 `{id, name, email, preferences}` | 409 email taken, 422 |
 | GET | `/users/{id}/favorites` | – | `FeatureCollection`, newest first | 404 user |
@@ -34,6 +35,10 @@ On startup the API enables PostGIS, creates missing tables and, if the `routes` 
 | GET | `/weather/week` | `lat, lon, activity` | 7-day forecast | 422, 429, 503 |
 
 Field names and the route format are defined in [route-data-format.md](route-data-format.md).
+
+### Nearest routes (MR-10, #38)
+
+`GET /routes/nearest?lat=37.2153&lon=28.3636&limit=1` returns the routes whose start points are closest to the given place, nearest first. The distance is calculated by PostGIS on the Earth's surface (`ST_Distance` on `geography`), as a straight line from the start point, not along roads. Each feature gets one extra property, `distance_from_you_km` (one decimal). The app uses it for the "En yakın rota" button on the map and falls back to the same calculation on the device if the API is not reachable.
 
 ### History (B-5)
 
