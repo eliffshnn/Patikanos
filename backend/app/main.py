@@ -10,6 +10,7 @@ from sqlalchemy import any_, func, select, text
 from sqlalchemy.orm import Session
 
 from app.db import Base, engine, get_db
+from app.fire import router as fire_router
 from app.models import Favorite, History, Route, User
 from app.seed_routes import seed_if_empty
 from app.weather.router import router as weather_router
@@ -33,6 +34,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(weather_router)
+app.include_router(fire_router)
 
 
 def route_to_feature(r: Route) -> dict:

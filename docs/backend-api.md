@@ -29,6 +29,7 @@ On startup the API enables PostGIS, creates missing tables and, if the `routes` 
 | GET | `/users/{id}/history` | `?limit=1..100` (default 20) | list of entries, newest first | 404, 422 |
 | DELETE | `/users/{id}/history/{entry_id}` | – | 204 | 404 (also for another user's entry) |
 | GET | `/users/{id}/stats` | – | totals, see below | 404 |
+| GET | `/fire-risk` | `lat, lon` (route start point) | fire level, peak hour, ban info, warnings | 422, 429, 503 |
 | GET | `/weather/score` | `lat, lon, activity=bike\|walk, day=today\|tomorrow` | score, best time, warnings | 422, 429, 503 |
 | GET | `/weather/week` | `lat, lon, activity` | 7-day forecast | 422, 429, 503 |
 
@@ -66,6 +67,21 @@ Only `route_id` is required. `activity` defaults to the route's activity (requir
 
 `total_km` uses each route's distance once per completion.
 
+### Fire risk (B-6)
+
+`GET /fire-risk?lat=36.95&lon=28.70`:
+
+```json
+{
+  "date": "2026-07-20", "index": 39.9, "level": "high", "peak_time": "14:00",
+  "ban_active": true, "ban_period": "01.06–31.10", "ban_source": "Muğla Valiliği genel emri 2026/1",
+  "warnings": ["Yangın riski yüksek: ...", "Muğla'da 1 Haziran–31 Ekim arasında ... giriş yasak ..."],
+  "note": "Hava verisinden hesaplanan tahmini risk; resmi uyarı değildir."
+}
+```
+
+`index` is the Fosberg Fire Weather Index (0–100) for the riskiest hour of the day, from Open-Meteo temperature, humidity and wind. Levels are our own cut-offs: `low` < 15 ≤ `moderate` < 30 ≤ `high` < 50 ≤ `very_high`. It is an estimate, not an official warning. The ban dates come from Muğla's 2026 decision (50 designated forest areas, Kent Ormanı and registered picnic areas excluded) and must be updated in `backend/app/fire.py` every year. Results are cached for an hour per place.
+
 ## Tests
 
 ```bash
@@ -80,3 +96,4 @@ TEST_DATABASE_URL=postgresql+psycopg2://patikanos:patikanos@localhost:5433/patik
 
 - No authentication: anyone who knows a user id can read or change that user's data. Fine for the course demo; a real release needs sign-in and tokens.
 - Tables are created with `create_all`; new columns on existing tables need a manual change or a fresh database (`docker compose down -v`).
+- Fire risk is calculated from weather data, not taken from an official source; update the ban dates in `backend/app/fire.py` each year.
