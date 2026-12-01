@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/favorites.dart';
 import '../data/user_service.dart';
 import '../theme/app_theme.dart';
+import '../weather/notification_settings_screen.dart';
 import 'onboarding_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -91,7 +92,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             const _SettingsRow(icon: Icons.thermostat_rounded, label: 'Sıcaklık birimi', value: '°C'),
-            const _SettingsRow(icon: Icons.notifications_none_rounded, label: 'Bildirimler', value: 'Açık'),
+            const NotificationSettingsRow(),
             const _SettingsRow(icon: Icons.language_rounded, label: 'Dil', value: 'Türkçe'),
           ],
         ),
