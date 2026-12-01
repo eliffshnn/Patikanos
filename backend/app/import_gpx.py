@@ -3,7 +3,7 @@
 Put one GPX file per route in docs/gpx/, named by route id: R01.gpx ... R16.gpx
 (downloaded from each route's Wikiloc page). Then run from the `backend` folder:
 
-    python -m app.import_gpx ../docs/gpx ../docs/routes.geojson
+    python -m app.import_gpx ../docs/gpx ../docs/routes.geojson [--set-start]
 
 For every GPX file the script reads the track (or route) points, thins them out
 so the file stays small, and writes them as the feature's LineString geometry.
@@ -11,6 +11,11 @@ Routes without a GPX file keep their current geometry. It also checks each line
 against the route list: the length should be close to distance_km and the line
 should start near the route's start point. Problems are printed as warnings;
 nothing is changed for a file that cannot be read.
+
+With --set-start, each route's start point is also replaced by the first point
+of its GPX track, so the map marker sits exactly where the line begins (the
+original start points were picked by hand from Google Maps before the lines
+existed). The script prints how far each start point moved.
 
 After this, load the lines into the database with app.seed_routes (it updates
 existing routes, it does not duplicate them).
@@ -66,7 +71,7 @@ def simplify(pts: list[tuple[float, float]]) -> list[list[float]]:
     return [[round(lon, 6), round(lat, 6)] for lon, lat in line.coords]
 
 
-def check(props: dict, pts: list[tuple[float, float]]) -> list[str]:
+def check(props: dict, pts: list[tuple[float, float]], check_start: bool = True) -> list[str]:
     """Sanity checks that catch a wrong or broken GPX file."""
     warnings = []
     length = line_length_km(pts)
@@ -74,18 +79,18 @@ def check(props: dict, pts: list[tuple[float, float]]) -> list[str]:
     if expected and abs(length - expected) > LENGTH_TOLERANCE * expected:
         warnings.append(f"line is {length:.1f} km, route list says {expected} km")
     start = props.get("start")
-    if start:
+    if check_start and start:
         gap = haversine_km(tuple(start), pts[0])
         if gap > START_TOLERANCE_KM:
             warnings.append(f"line starts {gap:.1f} km from the start point")
     return warnings
 
 
-def add_lines(gpx_dir: Path, geojson_path: Path) -> dict:
+def add_lines(gpx_dir: Path, geojson_path: Path, set_start: bool = False) -> dict:
     """Updates geojson_path in place. Returns a summary for printing and tests."""
     data = json.loads(geojson_path.read_text(encoding="utf-8"))
     by_id = {f["properties"]["id"]: f for f in data["features"]}
-    summary = {"updated": [], "missing": [], "unknown": [], "failed": {}, "warnings": {}}
+    summary = {"updated": [], "missing": [], "unknown": [], "failed": {}, "warnings": {}, "moved_km": {}}
 
     for gpx in sorted(gpx_dir.glob("*.gpx")):
         route_id = gpx.stem.upper()
@@ -98,9 +103,17 @@ def add_lines(gpx_dir: Path, geojson_path: Path) -> dict:
         except (ET.ParseError, ValueError, KeyError) as e:
             summary["failed"][route_id] = str(e)
             continue
-        warnings = check(feature["properties"], pts)
+        props = feature["properties"]
+        # When the start is replaced, the old hand-picked start is not a useful check
+        warnings = check(props, pts, check_start=not set_start)
         if warnings:
             summary["warnings"][route_id] = warnings
+        if set_start:
+            new_start = [round(pts[0][0], 5), round(pts[0][1], 5)]
+            old_start = props.get("start")
+            if old_start:
+                summary["moved_km"][route_id] = round(haversine_km(tuple(old_start), tuple(new_start)), 2)
+            props["start"] = new_start
         feature["geometry"] = {"type": "LineString", "coordinates": simplify(pts)}
         summary["updated"].append(route_id)
 
@@ -109,9 +122,11 @@ def add_lines(gpx_dir: Path, geojson_path: Path) -> dict:
     return summary
 
 
-def main(gpx_dir: str, geojson_path: str) -> None:
-    s = add_lines(Path(gpx_dir), Path(geojson_path))
+def main(gpx_dir: str, geojson_path: str, set_start: bool = False) -> None:
+    s = add_lines(Path(gpx_dir), Path(geojson_path), set_start)
     print(f"Lines added: {len(s['updated'])} {s['updated']}")
+    for route_id, km in s["moved_km"].items():
+        print(f"  {route_id}: start point moved {km} km to the start of the GPX line")
     for route_id, warnings in s["warnings"].items():
         for w in warnings:
             print(f"  WARNING {route_id}: {w}")
@@ -123,6 +138,7 @@ def main(gpx_dir: str, geojson_path: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("Usage: python -m app.import_gpx <gpx folder> <routes.geojson>")
-    main(sys.argv[1], sys.argv[2])
+    args = [a for a in sys.argv[1:] if a != "--set-start"]
+    if len(args) != 2:
+        sys.exit("Usage: python -m app.import_gpx <gpx folder> <routes.geojson> [--set-start]")
+    main(args[0], args[1], set_start="--set-start" in sys.argv[1:])

@@ -6,7 +6,9 @@ Run (database is wiped, so never use your main one):
 
 Without TEST_DATABASE_URL these tests are skipped.
 """
+import json
 import os
+from pathlib import Path
 
 import pytest
 
@@ -279,37 +281,51 @@ def test_stats_of_unknown_user_is_404(client):
     assert client.get("/users/999/stats").status_code == 404
 
 # ---------- nearest routes (MR-10, #38) ----------
+# Start points come from docs/routes.geojson, so the tests read them from there:
+# they keep working when start points are moved to the GPX line (--set-start).
 
-def test_nearest_route_from_kotekli_campus(client):
-    # MSKÜ Kötekli kampüsü yakını; en yakın başlangıç noktası R12 Kötekli turu
-    data = client.get("/routes/nearest", params={"lat": 37.165, "lon": 28.37}).json()
+def _start(route_id):
+    path = Path(__file__).resolve().parents[2] / "docs" / "routes.geojson"
+    for f in json.loads(path.read_text(encoding="utf-8"))["features"]:
+        if f["properties"]["id"] == route_id:
+            lon, lat = f["properties"]["start"]
+            return lat, lon
+    raise KeyError(route_id)
+
+
+def test_nearest_route_at_a_start_point_is_that_route(client):
+    lat, lon = _start("R12")  # Kötekli turu
+    data = client.get("/routes/nearest", params={"lat": lat, "lon": lon}).json()
     assert data["type"] == "FeatureCollection"
     assert len(data["features"]) == 3  # default limit
     first = data["features"][0]["properties"]
     assert first["id"] == "R12"
-    assert first["distance_from_you_km"] < 3
+    assert first["distance_from_you_km"] == 0.0
 
 
 def test_nearest_routes_are_sorted_by_distance(client):
-    data = client.get("/routes/nearest", params={"lat": 36.73, "lon": 27.68, "limit": 16}).json()
+    lat, lon = _start("R16")  # Datça – Kargı Plajı
+    data = client.get("/routes/nearest", params={"lat": lat, "lon": lon, "limit": 16}).json()
     distances = [f["properties"]["distance_from_you_km"] for f in data["features"]]
     assert len(distances) == 16
     assert distances == sorted(distances)
-    assert data["features"][0]["properties"]["id"] == "R16"  # Datça – Kargı Plajı
+    assert data["features"][0]["properties"]["id"] == "R16"
 
 
 def test_nearest_route_filtered_by_activity(client):
-    # Datça'daki iki rota bisiklet; yürüyüş istenince onlar gelmemeli
-    data = client.get("/routes/nearest", params={"lat": 36.73, "lon": 27.68, "activity": "walking"}).json()
+    # From a cycling route's start, asking for walking must skip the cycling routes
+    lat, lon = _start("R16")
+    data = client.get("/routes/nearest", params={"lat": lat, "lon": lon, "activity": "walking"}).json()
     assert data["features"]
     assert all("walking" in f["properties"]["activity"] for f in data["features"])
 
 
 def test_nearest_route_distance_is_in_kilometres(client):
-    # R07 Toparlar Şelalesi başlangıcının kendisi: mesafe ~0 km
-    data = client.get("/routes/nearest", params={"lat": 36.99851, "lon": 28.63789, "limit": 1}).json()
+    lat, lon = _start("R07")  # Toparlar Şelalesi
+    # about 1.1 km north of R07's start (0.01° latitude)
+    data = client.get("/routes/nearest", params={"lat": lat + 0.01, "lon": lon, "limit": 1}).json()
     assert data["features"][0]["properties"]["id"] == "R07"
-    assert data["features"][0]["properties"]["distance_from_you_km"] == 0.0
+    assert data["features"][0]["properties"]["distance_from_you_km"] == pytest.approx(1.1, abs=0.1)
 
 
 @pytest.mark.parametrize("params", [
