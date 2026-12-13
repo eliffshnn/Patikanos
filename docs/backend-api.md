@@ -33,8 +33,11 @@ On startup the API enables PostGIS, creates missing tables and, if the `routes` 
 | GET | `/fire-risk` | `lat, lon` (route start point) | fire level, peak hour, ban info, warnings | 422, 429, 503 |
 | GET | `/weather/score` | `lat, lon, activity=bike\|walk, day=today\|tomorrow` | score, best time, warnings | 422, 429, 503 |
 | GET | `/weather/week` | `lat, lon, activity` | 7-day forecast | 422, 429, 503 |
+| GET | `/swim/coves` | – | 15 swimming coves | 429 |
+| GET | `/swim/score` | `cove_id, day=today\|tomorrow` | sea temperature, waves, swim score, tips, best time | 404, 422, 429, 503 |
+| GET | `/swim/today` | `day=today\|tomorrow` | coves ranked by swim score | 422, 429, 503 |
 
-Field names and the route format are defined in [route-data-format.md](route-data-format.md).
+Field names and the route format are defined in [route-data-format.md](route-data-format.md). How the weather and swim scores are calculated: [weather-and-swim.md](weather-and-swim.md).
 
 ### Nearest routes (MR-10, #38)
 

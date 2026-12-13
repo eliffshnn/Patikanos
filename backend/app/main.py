@@ -14,6 +14,7 @@ from app.db import Base, engine, get_db
 from app.fire import router as fire_router
 from app.models import Favorite, History, Route, User
 from app.seed_routes import seed_if_empty
+from app.swim.router import router as swim_router
 from app.weather.router import router as weather_router
 
 # PostGIS must be enabled before the routes table (geometry column) is created.
@@ -36,6 +37,7 @@ app.add_middleware(
 )
 app.include_router(weather_router)
 app.include_router(fire_router)
+app.include_router(swim_router)
 
 
 def route_to_feature(r: Route) -> dict:

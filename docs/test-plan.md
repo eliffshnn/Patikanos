@@ -32,6 +32,9 @@ Run this list on an iOS simulator and an Android emulator before each demo, with
 | D9 | ♥ a route, open Favoriler | The route is listed with the total distance |
 | D10 | Weather screen → 🔔 | A test notification appears after about 5 seconds |
 | D11 | Large text (Settings → Accessibility → Larger Text) | Text wraps, nothing is cut off |
+| D12 | Bugün → Bugün yüzülür mü? | Coves are listed best first, each with a score, water temperature and best time |
+| D13 | Swim list → Yarın, then open a cove | Tomorrow's ranking; the cove shows tips and an hourly swim score |
+| D14 | Profil → Bildirimler → turn off | Profil shows "Kapalı"; no new weather notifications are scheduled |
 
 ## 3. Usability test
 
@@ -74,6 +77,7 @@ Read to participants in Turkish.
 | T5 | "Kaydettiğin rotanın başlangıç noktasında hava nasıl olacak, öğren." | Opens the weather screen from the route detail | Favoriler → Route detail → Weather |
 | T6 | "Öğleden sonra 3'te rüzgâr ne kadar güçlü olacak?" | Reads the 15:00 wind value from the hourly detail | Weather → Hourly detail |
 | T7 | "Yanına ne alman gerektiğine dair uygulamanın önerisi var mı?" | Finds the "Bunları unutma" card | Weather |
+| T8 | "Bugün denize girmek istiyorsun. Hangi koy en uygun ve su kaç derece?" | Names the top cove and its water temperature | Bugün → Swim list |
 
 ### Metrics
 

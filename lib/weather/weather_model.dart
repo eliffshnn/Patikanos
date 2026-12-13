@@ -125,6 +125,10 @@ IconData tipIcon(String type) {
       return Icons.flashlight_on;
     case 'safety':
       return Icons.health_and_safety;
+    case 'water':
+      return Icons.water_rounded;
+    case 'wave':
+      return Icons.waves_rounded;
     default:
       return Icons.info_outline;
   }

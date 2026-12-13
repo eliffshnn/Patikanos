@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../data/route_model.dart';
 import '../data/user_service.dart';
 import '../theme/app_theme.dart';
+import '../swim/swim_screen.dart';
 import '../weather/weather_screen.dart';
 import '../widgets/nature.dart';
 import '../widgets/route_card.dart';
@@ -69,6 +70,8 @@ class TodayScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+                const SizedBox(height: 14),
+                const SwimEntryCard(),
                 const SizedBox(height: 30),
                 SectionHeader(title: 'Öne çıkan rotalar', action: 'Tümünü gör', onAction: onSeeAllRoutes),
               ],
