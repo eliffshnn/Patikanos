@@ -170,9 +170,13 @@ class _Body extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              Text(
-                                int.parse(h.time.substring(0, 2)) % 3 == 0 ? h.time.substring(0, 2) : '',
-                                style: AppText.caption,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  int.parse(h.time.substring(0, 2)) % 3 == 0 ? h.time.substring(0, 2) : '',
+                                  maxLines: 1,
+                                  style: AppText.caption,
+                                ),
                               ),
                             ],
                           ),
