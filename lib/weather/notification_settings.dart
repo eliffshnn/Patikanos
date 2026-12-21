@@ -7,6 +7,7 @@ class NotificationSettings {
   final String activity; // 'bike' veya 'walk'
   final bool hourly; // gündüz saat başı skor bildirimi
   final bool evening; // 21:00'de yarın önerisi
+  final bool swimMorning; // 09:00'da günün en iyi koyu (#75)
   final int quietStart; // sessiz saat başlangıcı (0-23)
   final int quietEnd; // sessiz saat bitişi (0-23)
 
@@ -15,17 +16,20 @@ class NotificationSettings {
     this.activity = 'bike',
     this.hourly = true,
     this.evening = true,
+    this.swimMorning = false,
     this.quietStart = 22,
     this.quietEnd = 6,
   });
 
   static const eveningHour = 21;
+  static const swimHour = 9;
 
   NotificationSettings copyWith({
     bool? enabled,
     String? activity,
     bool? hourly,
     bool? evening,
+    bool? swimMorning,
     int? quietStart,
     int? quietEnd,
   }) =>
@@ -34,6 +38,7 @@ class NotificationSettings {
         activity: activity ?? this.activity,
         hourly: hourly ?? this.hourly,
         evening: evening ?? this.evening,
+        swimMorning: swimMorning ?? this.swimMorning,
         quietStart: quietStart ?? this.quietStart,
         quietEnd: quietEnd ?? this.quietEnd,
       );
@@ -57,6 +62,9 @@ class NotificationSettings {
   /// 21:00 "yarın" bildirimi gidecek mi.
   bool get sendEvening => enabled && evening && !isQuiet(eveningHour);
 
+  /// 09:00 "bugünün en iyi koyu" bildirimi gidecek mi.
+  bool get sendSwimMorning => enabled && swimMorning && !isQuiet(swimHour);
+
   // ---- Telefonda saklama
   static const _p = 'notif_';
   static final current = ValueNotifier<NotificationSettings>(const NotificationSettings());
@@ -70,6 +78,7 @@ class NotificationSettings {
         activity: prefs.getString('${_p}activity') ?? d.activity,
         hourly: prefs.getBool('${_p}hourly') ?? d.hourly,
         evening: prefs.getBool('${_p}evening') ?? d.evening,
+        swimMorning: prefs.getBool('${_p}swimMorning') ?? d.swimMorning,
         quietStart: prefs.getInt('${_p}quietStart') ?? d.quietStart,
         quietEnd: prefs.getInt('${_p}quietEnd') ?? d.quietEnd,
       );
@@ -87,6 +96,7 @@ class NotificationSettings {
     await prefs.setString('${_p}activity', activity);
     await prefs.setBool('${_p}hourly', hourly);
     await prefs.setBool('${_p}evening', evening);
+    await prefs.setBool('${_p}swimMorning', swimMorning);
     await prefs.setInt('${_p}quietStart', quietStart);
     await prefs.setInt('${_p}quietEnd', quietEnd);
   }

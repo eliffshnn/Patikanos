@@ -49,4 +49,17 @@ void main() {
     expect(loaded.quietEnd, 8);
     expect(NotificationSettings.current.value.activity, 'walk');
   });
+
+  test('morning swim notification is off by default and respects settings', () {
+    expect(const NotificationSettings().sendSwimMorning, isFalse);
+    expect(const NotificationSettings(swimMorning: true).sendSwimMorning, isTrue);
+    expect(const NotificationSettings(swimMorning: true, enabled: false).sendSwimMorning, isFalse);
+    expect(const NotificationSettings(swimMorning: true, quietStart: 22, quietEnd: 10).sendSwimMorning, isFalse);
+  });
+
+  test('morning swim choice is saved', () async {
+    SharedPreferences.setMockInitialValues({});
+    await const NotificationSettings(swimMorning: true).save();
+    expect((await NotificationSettings.load()).swimMorning, isTrue);
+  });
 }

@@ -2,6 +2,22 @@ import '../weather/weather_model.dart';
 
 double? _d(Object? v) => (v as num?)?.toDouble();
 
+/// Haritadaki bir koy: adı ve konumu.
+class CovePlace {
+  final String id;
+  final String name;
+  final String district;
+  final double lat;
+  final double lon;
+
+  CovePlace.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        name = j['name'] as String,
+        district = j['district'] as String,
+        lat = (j['lat'] as num).toDouble(),
+        lon = (j['lon'] as num).toDouble();
+}
+
 /// Liste ekranındaki bir koy: günün en iyi skoru, su sıcaklığı, en iyi zaman.
 class CoveSummary {
   final String id;

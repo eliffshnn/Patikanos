@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../data/route_model.dart';
+import '../swim/cove_map_layer.dart';
 import '../theme/app_theme.dart';
 import '../weather/location_service.dart';
 import '../widgets/nature.dart';
@@ -130,6 +131,8 @@ class MapScreen extends StatelessWidget {
                   pointOf: _start,
                   onRouteTap: (r) => _showRoute(context, r),
                 ),
+                // #73: yüzme koyları
+                const CoveMarkerLayer(),
                 // #38: kullanıcıya en yakın rota
                 Align(
                   alignment: Alignment.bottomLeft,

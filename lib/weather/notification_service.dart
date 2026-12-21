@@ -2,6 +2,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../swim/swim_notification.dart';
+import '../swim/swim_service.dart';
 import 'notification_settings.dart';
 import 'weather_model.dart';
 import 'weather_service.dart';
@@ -75,6 +77,16 @@ class NotificationService {
           ? 'Yarın ${name.toLowerCase()} için uygun saat görünmüyor.'
           : 'Yarın ${tomorrow.bestStart}–${tomorrow.bestEnd} ${name.toLowerCase()} için ideal.';
       await _schedule(100, evening, '$emoji Yarın için öneri', body);
+    }
+
+    // #75: sabah 09:00'da günün en iyi koyu (saat geçtiyse yarın sabah için)
+    if (settings.sendSwimMorning) {
+      var at = tz.TZDateTime(tz.local, now.year, now.month, now.day, NotificationSettings.swimHour);
+      final tomorrow = !at.isAfter(now);
+      if (tomorrow) at = at.add(const Duration(days: 1));
+      final coves = await SwimService().ranked(day: tomorrow ? 'tomorrow' : 'today');
+      final msg = bestCoveMessage(coves);
+      if (msg != null) await _schedule(200, at, msg.title, msg.body);
     }
   }
 

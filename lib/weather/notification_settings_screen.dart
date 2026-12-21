@@ -79,6 +79,12 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                           value: s.evening,
                           onChanged: (v) => _update(s.copyWith(evening: v)),
                         ),
+                        SwitchListTile(
+                          title: const Text('Sabah yüzme önerisi'),
+                          subtitle: Text('Her sabah ${_hourLabel(NotificationSettings.swimHour)} günün en iyi koyu'),
+                          value: s.swimMorning,
+                          onChanged: (v) => _update(s.copyWith(swimMorning: v)),
+                        ),
                       ],
                     ),
                   ),

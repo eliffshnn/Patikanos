@@ -144,3 +144,19 @@ def test_ranked_list_503_when_weather_down(monkeypatch, client):
         raise HTTPException(status_code=503, detail="Hava durumu servisine ulaşılamadı")
     monkeypatch.setattr(swim_router, "fetch", down)
     assert client.get("/swim/today").status_code == 503
+
+
+# ---- #74: koy koordinatları
+def _km(lat1, lon1, lat2, lon2):
+    from math import asin, cos, radians, sin, sqrt
+    dlat, dlon = radians(lat2 - lat1), radians(lon2 - lon1)
+    a = sin(dlat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlon / 2) ** 2
+    return 6371 * 2 * asin(sqrt(a))
+
+
+def test_coves_are_in_mugla_with_a_nearby_sea_point():
+    ids = [c["id"] for c in COVES]
+    assert len(ids) == len(set(ids))
+    for c in COVES:
+        assert 36.3 <= c["lat"] <= 37.4 and 27.2 <= c["lon"] <= 29.5, c["id"]   # Muğla kıyısı
+        assert 0.3 <= _km(c["lat"], c["lon"], c["sea_lat"], c["sea_lon"]) <= 6, c["id"]

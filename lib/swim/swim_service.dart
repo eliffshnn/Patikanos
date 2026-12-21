@@ -20,6 +20,17 @@ class SwimService {
     ];
   }
 
+  /// Haritadaki koy işaretleri için tüm koylar.
+  Future<List<CovePlace>> coves() async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}/swim/coves');
+    final r = await WeatherService.client.get(uri).timeout(const Duration(seconds: 10));
+    if (r.statusCode != 200) throw Exception('Sunucu hatası (${r.statusCode})');
+    return [
+      for (final c in jsonDecode(utf8.decode(r.bodyBytes)) as List)
+        CovePlace.fromJson(Map<String, dynamic>.from(c as Map))
+    ];
+  }
+
   Future<CoveForecast> cove(String id, {String day = 'today'}) async {
     return CoveForecast.fromJson(await _get('/swim/score', {'cove_id': id, 'day': day}));
   }

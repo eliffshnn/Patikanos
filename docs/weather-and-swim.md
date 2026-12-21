@@ -73,11 +73,12 @@ Every response has `updated_at` and `stale` (true when Open-Meteo is down and la
 | Score on route cards | `lib/weather/route_weather_badge.dart` | Keşfet, Bugün |
 | Notification settings | `lib/weather/notification_settings_screen.dart` | Profil → Bildirimler |
 | Swim coves list | `lib/swim/swim_screen.dart` | Bugün → "Bugün yüzülür mü?" |
-| Cove detail | `lib/swim/cove_screen.dart` | Swim list → a cove |
+| Cove detail | `lib/swim/cove_screen.dart` | Swim list → a cove, or a cove marker on the map |
+| Cove markers on the map | `lib/swim/cove_map_layer.dart` | Harita tab |
 
 Location: the Today flow asks for location permission; if it is denied or outside Muğla, Muğla centre is used.
 
-Notifications (local, on the phone): hourly score between 06:00 and 20:00 and a 21:00 "tomorrow" suggestion; the user can turn them off, choose the activity and set quiet hours.
+Notifications (local, on the phone): hourly score between 06:00 and 20:00, a 21:00 "tomorrow" suggestion and, if turned on, a 09:00 "best cove today" swim suggestion; the user can turn them off, choose the activity and set quiet hours.
 
 ## Running the tests
 

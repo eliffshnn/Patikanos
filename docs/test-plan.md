@@ -35,6 +35,8 @@ Run this list on an iOS simulator and an Android emulator before each demo, with
 | D12 | Bugün → Bugün yüzülür mü? | Coves are listed best first, each with a score, water temperature and best time |
 | D13 | Swim list → Yarın, then open a cove | Tomorrow's ranking; the cove shows tips and an hourly swim score |
 | D14 | Profil → Bildirimler → turn off | Profil shows "Kapalı"; no new weather notifications are scheduled |
+| D15 | Harita tab | Swim cove markers (blue circles) appear on the coast; tapping one opens the cove |
+| D16 | Profil → Bildirimler → Sabah yüzme önerisi on | Setting is kept after reopening the app |
 
 ## 3. Usability test
 

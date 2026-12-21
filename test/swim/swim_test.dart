@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:patikanos/swim/cove_map_layer.dart';
 import 'package:patikanos/swim/cove_screen.dart';
 import 'package:patikanos/swim/swim_model.dart';
+import 'package:patikanos/swim/swim_notification.dart';
 import 'package:patikanos/swim/swim_screen.dart';
 import 'package:patikanos/theme/app_theme.dart';
 import 'package:patikanos/weather/weather_service.dart';
@@ -121,5 +123,52 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Yüzme koyları'), findsOneWidget);
+  });
+
+  test('morning notification names the best cove', () {
+    final best = CoveSummary.fromJson(cove('oludeniz', 'Ölüdeniz', 8, 23.0));
+    final msg = bestCoveMessage([best])!;
+    expect(msg.title, contains('Ölüdeniz'));
+    expect(msg.body, contains('8/10'));
+    expect(msg.body, contains('su 23°C'));
+    expect(msg.body, contains('11:00–13:00'));
+  });
+
+  test('morning notification says when no cove is good', () {
+    final msg = bestCoveMessage([CoveSummary.fromJson(cove('kabak', 'Kabak Koyu', 3, null))])!;
+    expect(msg.title, contains('uygun koy yok'));
+    expect(msg.body, contains('Kabak Koyu (3/10)'));
+    expect(bestCoveMessage([]), isNull);
+  });
+
+  test('parses a cove for the map', () {
+    final c = CovePlace.fromJson({'id': 'akyaka', 'name': 'Akyaka', 'district': 'Ula', 'lat': 37.054, 'lon': 28.326});
+    expect(c.name, 'Akyaka');
+    expect(c.lon, 28.326);
+  });
+
+  testWidgets('tapping a cove marker opens the cove', (tester) async {
+    fakeServer();
+    final c = CovePlace.fromJson({'id': 'oludeniz', 'name': 'Ölüdeniz', 'district': 'Fethiye', 'lat': 36.5, 'lon': 29.1});
+    await tester.pumpWidget(app(Builder(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 34,
+            height: 34,
+            child: CoveMarker(
+              cove: c,
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => CoveScreen(coveId: c.id))),
+            ),
+          ),
+        ),
+      ),
+    )));
+    await tester.tap(find.byType(CoveMarker));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CoveScreen), findsOneWidget);
+    expect(find.text('Ölüdeniz'), findsOneWidget);
   });
 }
