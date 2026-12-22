@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'history_screen.dart';
 import '../data/favorites.dart';
 import '../data/history.dart';
 import '../data/user_service.dart';
@@ -92,6 +92,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 24),
+                _SettingsGroup(
+          children: [
+            _SettingsRow(
+              icon: Icons.history_rounded,
+              label: 'Geçmişim',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const HistoryScreen()),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 24),
         Text('Tercihler', style: textTheme.titleLarge),
@@ -213,11 +226,12 @@ class _SettingsGroup extends StatelessWidget {
 }
 
 class _SettingsRow extends StatelessWidget {
-  const _SettingsRow({required this.icon, required this.label, required this.value});
+  const _SettingsRow({required this.icon, required this.label, this.value = '', this.onTap});
 
   final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -233,10 +247,11 @@ class _SettingsRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(value, style: Theme.of(context).textTheme.bodyMedium),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          // Ok işareti yalnızca bir yere giden satırlarda
+          if (onTap != null) const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
         ],
       ),
-      onTap: () {},
+      onTap: onTap,
     );
   }
 }
