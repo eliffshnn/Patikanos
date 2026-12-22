@@ -145,9 +145,9 @@ class RouteDetailScreen extends StatelessWidget {
                 ),
                 // #30: orman yangını riski ve orman giriş yasağı
                 const SizedBox(height: 20),
-                                const SizedBox(height: 20),
-                CompleteRouteButton(route: route),
                 FireRiskCard(route: route),
+                const SizedBox(height: 20),
+                CompleteRouteButton(route: route),
                 if (route.warnings.isNotEmpty) ...[
                   const SizedBox(height: 20),
                   Text('Uyarılar', style: Theme.of(context).textTheme.titleLarge),
