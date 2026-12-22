@@ -6,18 +6,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_config.dart';
 
-/// Backend'deki kullanıcı (POST /users cevabı).
+/// Backend'deki kullanıcı (POST /users ve POST /users/login cevabı).
 class AppUser {
-  const AppUser({required this.id, required this.name, required this.email});
+  const AppUser({required this.id, required this.name, required this.email, this.activityCode});
 
   final int id;
   final String name;
   final String email;
 
+  /// Kayıtlı tercih: 'cycling', 'walking' veya 'both'; yoksa null.
+  final String? activityCode;
+
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
         id: json['id'] as int,
         name: json['name'] as String,
         email: json['email'] as String,
+        activityCode: (json['preferences'] as Map<String, dynamic>?)?['activity'] as String?,
       );
 }
 
@@ -30,8 +34,17 @@ class UserServiceException implements Exception {
   String toString() => message;
 }
 
-/// /users, /users/{id}/preferences uç noktalarıyla konuşur.
+/// E-posta zaten kayıtlı (409): yeni hesap yerine giriş yapılmalı.
+class EmailTakenException extends UserServiceException {
+  const EmailTakenException() : super('Bu e-posta zaten kayıtlı.');
+}
+
+/// /users, /users/login ve /users/{id}/preferences uç noktalarıyla konuşur.
 class UserService {
+  /// Testlerde sahte istemci vermek için değiştirilebilir.
+  @visibleForTesting
+  static http.Client client = http.Client();
+
   static String get _base => ApiConfig.baseUrl;
   static const _json = {'Content-Type': 'application/json'};
   static const _timeout = Duration(seconds: 10);
@@ -40,7 +53,7 @@ class UserService {
     required String name,
     required String email,
   }) async {
-    final response = await http
+    final response = await client
         .post(
           Uri.parse('$_base/users'),
           headers: _json,
@@ -48,22 +61,38 @@ class UserService {
         )
         .timeout(_timeout);
 
-    if (response.statusCode == 409) {
-      throw const UserServiceException('Bu e-posta zaten kayıtlı.');
-    }
+    if (response.statusCode == 409) throw const EmailTakenException();
     if (response.statusCode != 201) {
       throw UserServiceException(
           'Hesap oluşturulamadı (${response.statusCode}).');
     }
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
-    return AppUser.fromJson(body as Map<String, dynamic>);
+    return _user(response);
+  }
+
+  /// Var olan hesaba e-postayla giriş (şifre yok, yalnızca ders demosu için).
+  static Future<AppUser> login(String email) async {
+    final response = await client
+        .post(
+          Uri.parse('$_base/users/login'),
+          headers: _json,
+          body: jsonEncode({'email': email}),
+        )
+        .timeout(_timeout);
+
+    if (response.statusCode == 404) {
+      throw const UserServiceException('Bu e-postayla kayıtlı hesap yok.');
+    }
+    if (response.statusCode != 200) {
+      throw UserServiceException('Giriş yapılamadı (${response.statusCode}).');
+    }
+    return _user(response);
   }
 
   static Future<void> updatePreferences(
     int userId,
     Map<String, dynamic> preferences,
   ) async {
-    final response = await http
+    final response = await client
         .put(
           Uri.parse('$_base/users/$userId/preferences'),
           headers: _json,
@@ -76,6 +105,9 @@ class UserService {
           'Tercihler kaydedilemedi (${response.statusCode}).');
     }
   }
+
+  static AppUser _user(http.Response response) =>
+      AppUser.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
 }
 
 /// Onboarding'de girilen bilgiler. [userId] backend'e ulaşılamadan devam edildiyse null.
