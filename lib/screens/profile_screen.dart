@@ -1,13 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../data/favorites.dart';
+import '../data/history.dart';
 import '../data/user_service.dart';
 import '../theme/app_theme.dart';
 import '../weather/notification_settings_screen.dart';
 import 'onboarding_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    HistoryService.refreshStats();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,15 +77,18 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 18),
-              ValueListenableBuilder<Set<String>>(
-                valueListenable: Favorites.ids,
-                builder: (context, ids, _) => Row(
-                  children: [
-                    _Stat(value: '${ids.length}', label: 'Favori rota'),
-                    const _Stat(value: '0', label: 'Tamamlanan'),
-                    const _Stat(value: '0 km', label: 'Toplam mesafe'),
-                  ],
-                ),
+                            ListenableBuilder(
+                listenable: Listenable.merge([Favorites.ids, HistoryService.stats]),
+                builder: (context, _) {
+                  final stats = HistoryService.stats.value;
+                  return Row(
+                    children: [
+                      _Stat(value: '${Favorites.ids.value.length}', label: 'Favori rota'),
+                      _Stat(value: '${stats.completed}', label: 'Tamamlanan'),
+                      _Stat(value: '${stats.totalKm.toStringAsFixed(1)} km', label: 'Toplam mesafe'),
+                    ],
+                  );
+                },
               ),
             ],
           ),
