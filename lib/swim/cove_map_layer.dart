@@ -34,8 +34,8 @@ class _CoveMarkerLayerState extends State<CoveMarkerLayer> {
             for (final c in coves)
               Marker(
                 point: LatLng(c.lat, c.lon),
-                width: 34,
-                height: 34,
+                width: 28,
+                height: 28,
                 child: CoveMarker(
                   cove: c,
                   onTap: () => Navigator.push(
@@ -67,10 +67,10 @@ class CoveMarker extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.seaLight,
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.seaBright, width: 2.5),
+            border: Border.all(color: AppColors.seaBright, width: 2),
             boxShadow: AppShadows.raised,
           ),
-          child: const Icon(Icons.pool_rounded, size: 18, color: AppColors.sea),
+          child: const Icon(Icons.pool_rounded, size: 14, color: AppColors.sea),
         ),
       ),
     );

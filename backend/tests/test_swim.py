@@ -160,3 +160,27 @@ def test_coves_are_in_mugla_with_a_nearby_sea_point():
     for c in COVES:
         assert 36.3 <= c["lat"] <= 37.4 and 27.2 <= c["lon"] <= 29.5, c["id"]   # Muğla kıyısı
         assert 0.3 <= _km(c["lat"], c["lon"], c["sea_lat"], c["sea_lon"]) <= 6, c["id"]
+
+
+# ---- #76: eşik kontrolü, mevsimlere göre beklenen skorlar
+@pytest.mark.parametrize("name, args, low, high", [
+    ("ağustos, sakin", (26, 0.2, 32, 8, 0, 7), 9, 10),
+    ("eylül, ılık", (25, 0.4, 28, 10, 0, 6), 8, 10),
+    ("mayıs, su serin", (20, 0.3, 24, 10, 0, 6), 6, 7),
+    ("ağustos, rüzgârlı ve dalgalı", (26, 1.2, 30, 35, 0, 8), 0, 2),
+    ("aralık, durgun", (18, 0.3, 16, 10, 0, 2), 2, 3),
+    ("aralık, fırtınalı", (19, 1.6, 12, 40, 70, 1), 0, 0),
+])
+def test_season_examples(name, args, low, high):
+    assert low <= swim_score(*args) <= high, name
+
+
+def test_ranked_list_has_max_wave_for_tomorrow(monkeypatch, client):
+    def sea(lat, lon, days=1):
+        data = fake_sea(days)
+        data["wave_height"] = [0.2 if i % 24 < 12 else 0.9 for i in range(len(data["time"]))]
+        return data, 0.0, False
+    monkeypatch.setattr(swim_router, "get_marine_with_meta", sea)
+    first = client.get("/swim/today", params={"day": "tomorrow"}).json()["coves"][0]
+    assert first["wave"] is None            # yarın için "şu an" yok
+    assert first["max_wave"] == 0.9         # gündüzün en yüksek dalgası

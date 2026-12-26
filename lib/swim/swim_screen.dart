@@ -126,7 +126,9 @@ class _CoveTile extends StatelessWidget {
                     ],
                   ),
                   if (cove.wave != null)
-                    Text('Dalga ${cove.wave!.toStringAsFixed(1)} m', style: AppText.caption),
+                    Text('Dalga ${cove.wave!.toStringAsFixed(1)} m', style: AppText.caption)
+                  else if (cove.maxWave != null)
+                    Text('Dalga en çok ${cove.maxWave!.toStringAsFixed(1)} m', style: AppText.caption),
                 ],
               ),
             ],
