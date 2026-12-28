@@ -307,6 +307,7 @@ class _ScoreCard extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 // 3. sayfa: tercih + hesap oluşturma (POST /users, PUT /preferences)
+// ya da var olan hesaba giriş (POST /users/login)
 // ---------------------------------------------------------------------------
 
 class _SetupPage extends StatefulWidget {
@@ -320,17 +321,14 @@ class _SetupPage extends StatefulWidget {
 }
 
 class _SetupPageState extends State<_SetupPage> {
-  static const _activities = [
-    ('Bisiklet', 'cycling'),
-    ('Yürüyüş', 'walking'),
-    ('İkisi de', 'both'),
-  ];
-
   final _name = TextEditingController();
   final _email = TextEditingController();
   int _selected = 0;
   bool _loading = false;
   String? _error;
+
+  /// true: var olan hesaba giriş, false: yeni hesap
+  bool _login = false;
 
   /// Sunucuya ulaşılamadıysa kullanıcı hesap oluşturmadan da devam edebilir.
   bool _offline = false;
@@ -342,10 +340,38 @@ class _SetupPageState extends State<_SetupPage> {
     super.dispose();
   }
 
+  void _setLogin(bool login, {String? error}) => setState(() {
+        _login = login;
+        _error = error;
+        _offline = false;
+      });
+
+  Future<SessionData> _signIn(String email) async {
+    final user = await UserService.login(email);
+    return SessionData(
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      activity: activityLabel(user.activityCode),
+    );
+  }
+
+  Future<SessionData> _signUp(String name, String email) async {
+    final (label, code) = activityOptions[_selected];
+    final user = await UserService.createUser(name: name, email: email);
+    try {
+      await UserService.updatePreferences(user.id, {'activity': code});
+    } catch (e) {
+      // Hesap açıldı; tercih cihazda duruyor, profilden yeniden kaydedilebilir
+      debugPrint('Tercih kaydedilemedi: $e');
+    }
+    return SessionData(userId: user.id, name: user.name, email: user.email, activity: label);
+  }
+
   Future<void> _submit() async {
     final name = _name.text.trim();
     final email = _email.text.trim();
-    if (name.isEmpty) {
+    if (!_login && name.isEmpty) {
       setState(() => _error = 'Adını yazar mısın?');
       return;
     }
@@ -361,12 +387,12 @@ class _SetupPageState extends State<_SetupPage> {
       _offline = false;
     });
 
-    final (label, code) = _activities[_selected];
     try {
-      final user = await UserService.createUser(name: name, email: email);
-      await UserService.updatePreferences(user.id, {'activity': code});
-      await Session.save(SessionData(userId: user.id, name: name, email: email, activity: label));
+      await Session.save(_login ? await _signIn(email) : await _signUp(name, email));
       if (mounted) widget.onDone();
+    } on EmailTakenException {
+      // Hesap zaten var: e-posta yazılı kalır, tek dokunuşla giriş yapılır
+      if (mounted) _setLogin(true, error: 'Bu e-posta zaten kayıtlı. Giriş yapabilirsin.');
     } on UserServiceException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -382,7 +408,7 @@ class _SetupPageState extends State<_SetupPage> {
   }
 
   Future<void> _continueOffline() async {
-    final (label, _) = _activities[_selected];
+    final (label, _) = activityOptions[_selected];
     await Session.save(SessionData(name: _name.text.trim(), email: _email.text.trim(), activity: label));
     if (mounted) widget.onDone();
   }
@@ -442,34 +468,36 @@ class _SetupPageState extends State<_SetupPage> {
                         Text.rich(
                           TextSpan(
                             style: AppText.title.copyWith(color: AppColors.onDark),
-                            children: const [
-                              TextSpan(text: 'Seni biraz '),
+                            children: [
+                              TextSpan(text: _login ? 'Tekrar ' : 'Seni biraz '),
                               TextSpan(
-                                text: 'tanıyalım',
-                                style: TextStyle(fontStyle: FontStyle.italic),
+                                text: _login ? 'hoş geldin' : 'tanıyalım',
+                                style: const TextStyle(fontStyle: FontStyle.italic),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const _Label('NE YAPMAYI SEVERSİN?'),
-                        const SizedBox(height: 6),
-                        _ActivityPicker(
-                          labels: [for (final a in _activities) a.$1],
-                          selected: _selected,
-                          onChanged: (i) => setState(() => _selected = i),
-                        ),
-                        const SizedBox(height: 10),
-                        const _Label('ADIN'),
-                        const SizedBox(height: 5),
-                        _GlassField(
-                          controller: _name,
-                          hint: 'Adını yaz',
-                          keyboardType: TextInputType.name,
-                          autofillHints: const [AutofillHints.name],
-                          textInputAction: TextInputAction.next,
-                        ),
-                        const SizedBox(height: 10),
+                        if (!_login) ...[
+                          const _Label('NE YAPMAYI SEVERSİN?'),
+                          const SizedBox(height: 6),
+                          _ActivityPicker(
+                            labels: [for (final a in activityOptions) a.$1],
+                            selected: _selected,
+                            onChanged: (i) => setState(() => _selected = i),
+                          ),
+                          const SizedBox(height: 10),
+                          const _Label('ADIN'),
+                          const SizedBox(height: 5),
+                          _GlassField(
+                            controller: _name,
+                            hint: 'Adını yaz',
+                            keyboardType: TextInputType.name,
+                            autofillHints: const [AutofillHints.name],
+                            textInputAction: TextInputAction.next,
+                          ),
+                          const SizedBox(height: 10),
+                        ],
                         const _Label('E-POSTA'),
                         const SizedBox(height: 5),
                         _GlassField(
@@ -488,12 +516,19 @@ class _SetupPageState extends State<_SetupPage> {
                         const SizedBox(height: 16),
                         PillButton(
                           onPhoto: true,
-                          label: 'Keşfetmeye başla',
+                          label: _login ? 'Giriş yap' : 'Keşfetmeye başla',
                           onPressed: _loading ? null : _submit,
                           loading: _loading,
                           expand: true,
                         ),
-                        if (_offline)
+                        TextButton(
+                          onPressed: _loading ? null : () => _setLogin(!_login),
+                          child: Text(
+                            _login ? 'Hesabın yok mu? Kayıt ol' : 'Zaten hesabın var mı? Giriş yap',
+                            style: AppText.label.copyWith(color: AppColors.onDark),
+                          ),
+                        ),
+                        if (_offline && !_login)
                           TextButton(
                             onPressed: _loading ? null : _continueOffline,
                             child: Text('Hesap olmadan devam et',

@@ -5,6 +5,21 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_config.dart';
+/// Aktivite seçenekleri: (ekrandaki ad, backend'deki kod).
+const activityOptions = [
+  ('Bisiklet', 'cycling'),
+  ('Yürüyüş', 'walking'),
+  ('İkisi de', 'both'),
+];
+
+/// Backend kodundan ekrandaki ada; bilinmeyen ya da boş kodda 'Bisiklet'.
+String activityLabel(String? code) {
+  for (final (label, c) in activityOptions) {
+    if (c == code) return label;
+  }
+  return 'Bisiklet';
+}
+
 
 /// Backend'deki kullanıcı (POST /users ve POST /users/login cevabı).
 class AppUser {
