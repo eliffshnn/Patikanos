@@ -48,6 +48,16 @@ class LoginToken(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class ResetCode(Base):
+    """The latest password reset code of a user; only its hash is stored."""
+    __tablename__ = "reset_codes"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime)  # UTC
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class Favorite(Base):
     __tablename__ = "favorites"
 

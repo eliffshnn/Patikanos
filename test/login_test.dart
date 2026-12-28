@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:patikanos/data/route_model.dart';
 import 'package:patikanos/data/user_service.dart';
 import 'package:patikanos/main.dart';
+import 'package:patikanos/screens/forgot_password_screen.dart';
 import 'package:patikanos/widgets/nature.dart';
 
 const _user = {
@@ -116,6 +117,50 @@ void main() {
     await tester.tap(find.byTooltip('Şifreyi göster'));
     await tester.pump();
     expect(hidden(), isFalse);
+  });
+
+  testWidgets('A forgotten password is changed with the code from the e-mail', (tester) async {
+    final calls = <String, Object?>{};
+    UserService.client = MockClient((request) async {
+      calls[request.url.path] = jsonDecode(request.body);
+      return request.url.path.endsWith('/confirm') ? _json(_user, 200) : _json({}, 202);
+    });
+    await openSetup(tester);
+    await tester.tap(find.text('Zaten hesabın var mı? Giriş yap'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'tuba@example.com');
+    await tester.tap(find.text('Şifremi unuttum'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kod gönder')); // e-posta giriş formundan gelir
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('reset-code')), '123456');
+    await tester.enterText(find.byKey(const Key('reset-password')), 'yeni-sifre-1');
+    await tester.tap(find.text('Şifreyi değiştir'));
+    await tester.pumpAndSettle();
+
+    expect(calls, {
+      '/users/password-reset': {'email': 'tuba@example.com'},
+      '/users/password-reset/confirm': {
+        'email': 'tuba@example.com', 'code': '123456', 'password': 'yeni-sifre-1',
+      },
+    });
+    expect(Session.current.value!.token, 'anahtar');
+    expect(find.text('MERHABA, TUBA 👋'), findsOneWidget);
+  });
+
+  testWidgets('A wrong reset code shows an error', (tester) async {
+    UserService.client = MockClient((request) async =>
+        request.url.path.endsWith('/confirm') ? _json({}, 400) : _json({}, 202));
+    bigPhone(tester);
+    await tester.pumpWidget(const MaterialApp(home: ForgotPasswordScreen(email: 'tuba@example.com')));
+    await tester.tap(find.text('Kod gönder'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('reset-code')), '000000');
+    await tester.enterText(find.byKey(const Key('reset-password')), 'yeni-sifre-1');
+    await tester.tap(find.text('Şifreyi değiştir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kod hatalı ya da süresi dolmuş.'), findsOneWidget);
   });
 
   test('A session saved before passwords has to sign in again', () async {

@@ -22,6 +22,8 @@ On startup the API enables PostGIS, creates missing tables and, if the `routes` 
 | GET | `/routes/{id}` | – | GeoJSON `Feature` | 404 |
 | POST | `/users` | `{"name", "email", "password"}` (8–128 characters) | 201 `{id, name, email, preferences, token}` | 409 email taken (upper/lower case ignored), 422 |
 | POST | `/users/login` | `{"email", "password"}` | the user with a new token, same shape as above | 401 wrong e-mail or password, 422, 429 |
+| POST | `/users/password-reset` | `{"email"}` | 202, same answer whether or not the account exists; a 6-digit code goes to the e-mail | 422, 429 |
+| POST | `/users/password-reset/confirm` | `{"email", "code", "password"}` | the user with a new token; other devices are signed out | 400 wrong or expired code, 422, 429 |
 | POST | `/users/logout` | – (token in the header) | 204, the token stops working | 401 |
 | GET | `/users/{id}/favorites` | – | `FeatureCollection`, newest first | 404 user |
 | POST | `/users/{id}/favorites` | `{"route_id"}` | 201 | 404 user/route, 409 already favorite |
@@ -49,7 +51,22 @@ Field names and the route format are defined in [route-data-format.md](route-dat
 Authorization: Bearer <token>
 ```
 
-Without a valid token the answer is 401; with another user's token it is 403. Passwords are stored as salted scrypt hashes and tokens as SHA-256 hashes (`backend/app/auth.py`). Accounts created before passwords were added cannot sign in; register with another e-mail or start with a fresh database.
+Without a valid token the answer is 401; with another user's token it is 403. Passwords are stored as salted scrypt hashes and tokens as SHA-256 hashes (`backend/app/auth.py`). Accounts created before passwords were added have none; they can set one with "Şifremi unuttum". A reset code is valid for 15 minutes and 5 tries, and one code is sent per minute.
+
+### E-mail
+
+The API sends a welcome e-mail after sign-up and the reset code. With `docker compose up` every e-mail lands in a local test inbox (Mailpit): <http://localhost:8025>. Nothing leaves the computer.
+
+To send real e-mails, create a file named `.env` next to `docker-compose.yml` (git ignores it; never commit it):
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=<gmail address>
+SMTP_PASSWORD=<Gmail app password, not the account password>
+```
+
+Then run `docker compose up -d`. If sending fails, sign-up still works and the error is in `docker compose logs api`.
 
 ### Nearest routes (MR-10, #38)
 
@@ -114,6 +131,6 @@ TEST_DATABASE_URL=postgresql+psycopg2://patikanos:patikanos@localhost:5433/patik
 
 ## Known limits
 
-- Sign-in is basic: no password reset, no e-mail verification, and tokens do not expire until the user signs out. The app talks to the API over plain HTTP in development and keeps the token in the phone's normal app storage; a real release needs HTTPS and secure storage.
+- Sign-in is basic: e-mail addresses are not verified, and tokens do not expire until the user signs out. The app talks to the API over plain HTTP in development and keeps the token in the phone's normal app storage; a real release needs HTTPS and secure storage.
 - Tables are created with `create_all`; new columns on existing tables need a manual change or a fresh database (`docker compose down -v`).
 - Fire risk is calculated from weather data, not taken from an official source; update the ban dates in `backend/app/fire.py` each year.

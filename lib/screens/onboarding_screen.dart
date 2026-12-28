@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../data/user_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/nature.dart';
+import 'forgot_password_screen.dart';
 import 'home_screen.dart';
 
 // ---------------------------------------------------------------------------
@@ -349,14 +350,25 @@ class _SetupPageState extends State<_SetupPage> {
       });
 
   Future<SessionData> _signIn(String email, String password) async {
-    final user = await UserService.login(email: email, password: password);
-    return SessionData(
-      userId: user.id,
-      token: user.token,
-      name: user.name,
-      email: user.email,
-      activity: activityLabel(user.activityCode),
+    return _sessionOf(await UserService.login(email: email, password: password));
+  }
+
+  SessionData _sessionOf(AppUser user) => SessionData(
+        userId: user.id,
+        token: user.token,
+        name: user.name,
+        email: user.email,
+        activity: activityLabel(user.activityCode),
+      );
+
+  Future<void> _forgotPassword() async {
+    final user = await Navigator.push<AppUser>(
+      context,
+      MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: _email.text.trim())),
     );
+    if (user == null) return;
+    await Session.save(_sessionOf(user));
+    if (mounted) widget.onDone();
   }
 
   Future<SessionData> _signUp(String name, String email, String password) async {
@@ -541,6 +553,12 @@ class _SetupPageState extends State<_SetupPage> {
                           loading: _loading,
                           expand: true,
                         ),
+                        if (_login)
+                          TextButton(
+                            onPressed: _loading ? null : _forgotPassword,
+                            child: Text('Şifremi unuttum',
+                                style: AppText.label.copyWith(color: AppColors.onDark)),
+                          ),
                         TextButton(
                           onPressed: _loading ? null : () => _setLogin(!_login),
                           child: Text(

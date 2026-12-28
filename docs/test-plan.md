@@ -42,6 +42,8 @@ Run this list on an iOS simulator and an Android emulator before each demo, with
 | D19 | Route detail → Rotayı tamamladım → save | Profil totals go up; the route is listed in Geçmişim and can be deleted |
 | D20 | Profil → Aktivite tercihi → Yürüyüş | Bugün has Yürüyüş selected |
 | D21 | Sign in with a wrong password | "E-posta veya şifre hatalı." and the form stays open |
+| D22 | Sign up, then open <http://localhost:8025> | The welcome e-mail is there |
+| D23 | Giriş yap → Şifremi unuttum → code from the e-mail → new password | Bugün opens; the old password no longer works |
 
 ## 3. Usability test
 

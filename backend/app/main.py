@@ -1,11 +1,11 @@
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from geoalchemy2 import Geography
 from geoalchemy2.shape import to_shape
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from shapely.geometry import mapping
 from sqlalchemy import any_, func, select, text
 from sqlalchemy.orm import Session
@@ -13,7 +13,9 @@ from sqlalchemy.orm import Session
 from app.auth import create_token, current_token, hash_password, require_owner, verify_password
 from app.db import Base, engine, get_db
 from app.fire import router as fire_router
+from app.mailer import send_welcome
 from app.models import Favorite, History, LoginToken, Route, User
+from app.password_reset import send_code, use_code
 from app.seed_routes import seed_if_empty
 from app.swim.router import router as swim_router
 from app.weather.router import router as weather_router
@@ -120,10 +122,16 @@ def get_route(route_id: str, db: Session = Depends(get_db)):
 
 # ---------- Users, favorites & preferences (B-4, #26) ----------
 
+# One plain address: no spaces, commas or line breaks, because mail is sent to it
+Email = Annotated[str, StringConstraints(
+    strip_whitespace=True, max_length=200, pattern=r"^[^@\s,;:<>\"]+@[^@\s,;:<>\"]+\.[^@\s,;:<>\"]+$")]
+NewPassword = Annotated[str, Field(min_length=8, max_length=128)]
+
+
 class UserIn(BaseModel):
     name: str
-    email: str
-    password: Annotated[str, Field(min_length=8, max_length=128)]
+    email: Email
+    password: NewPassword
 
 
 class FavoriteIn(BaseModel):
@@ -146,6 +154,16 @@ class LoginIn(BaseModel):
     password: Annotated[str, Field(max_length=128)]
 
 
+class ResetRequestIn(BaseModel):
+    email: str
+
+
+class ResetIn(BaseModel):
+    email: str
+    code: Annotated[str, Field(max_length=20)]
+    password: NewPassword
+
+
 def user_to_dict(user: User) -> dict:
     return {"id": user.id, "name": user.name, "email": user.email,
             "preferences": user.preferences}
@@ -158,14 +176,15 @@ def find_user_by_email(email: str, db: Session) -> User | None:
 
 
 @app.post("/users", status_code=201, dependencies=[Depends(rate_limit)])
-def create_user(body: UserIn, db: Session = Depends(get_db)):
+def create_user(body: UserIn, background: BackgroundTasks, db: Session = Depends(get_db)):
     if find_user_by_email(body.email, db):
         raise HTTPException(status_code=409, detail="Email already registered")
-    user = User(name=body.name, email=body.email.strip(), preferences={},
+    user = User(name=body.name, email=body.email, preferences={},
                 password_hash=hash_password(body.password))
     db.add(user)
     db.commit()
     db.refresh(user)
+    background.add_task(send_welcome, user.email)
     return {**user_to_dict(user), "token": create_token(user, db)}
 
 
@@ -175,6 +194,22 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     # Same answer for an unknown e-mail and a wrong password
     if not verify_password(body.password, user.password_hash if user else None):
         raise HTTPException(status_code=401, detail="Wrong e-mail or password")
+    return {**user_to_dict(user), "token": create_token(user, db)}
+
+
+@app.post("/users/password-reset", status_code=202, dependencies=[Depends(rate_limit)])
+def request_password_reset(body: ResetRequestIn, background: BackgroundTasks, db: Session = Depends(get_db)):
+    # Same answer whether or not the account exists
+    if user := find_user_by_email(body.email, db):
+        background.add_task(send_code, user.id)
+    return {"detail": "If the account exists, a code was sent"}
+
+
+@app.post("/users/password-reset/confirm", dependencies=[Depends(rate_limit)])
+def reset_password(body: ResetIn, db: Session = Depends(get_db)):
+    user = find_user_by_email(body.email, db)
+    if not use_code(user, body.code, body.password, db):
+        raise HTTPException(status_code=400, detail="Wrong or expired code")
     return {**user_to_dict(user), "token": create_token(user, db)}
 
 

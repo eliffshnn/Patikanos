@@ -54,6 +54,9 @@ flowchart TD
     Map -- "tap a cluster" --> Map
     PinSheet -- "Rota detayını aç" --> RouteDetail
     Profile -- "Çıkış yap" --> Onboarding
+    O3 -- "Şifremi unuttum" --> Forgot["ForgotPasswordScreen<br/>e-mail → code + new password"]
+    Forgot -- "Şifreyi değiştir" --> Home
+
     Profile -- "Geçmişim" --> History["HistoryScreen<br/>completed routes"]
 ```
 

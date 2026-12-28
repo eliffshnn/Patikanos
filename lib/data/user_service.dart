@@ -82,6 +82,9 @@ class UserService {
         .timeout(_timeout);
 
     if (response.statusCode == 409) throw const EmailTakenException();
+    if (response.statusCode == 422) {
+      throw const UserServiceException('Bilgileri kontrol et: e-posta adresi geçerli olmalı.');
+    }
     if (response.statusCode != 201) {
       throw UserServiceException(
           'Hesap oluşturulamadı (${response.statusCode}).');
@@ -103,6 +106,41 @@ class UserService {
     }
     if (response.statusCode != 200) {
       throw UserServiceException('Giriş yapılamadı (${response.statusCode}).');
+    }
+    return _user(response);
+  }
+
+  /// Hesap varsa e-postasına sıfırlama kodu gönderilir. Sunucu hesabın olup olmadığını söylemez.
+  static Future<void> requestPasswordReset(String email) async {
+    final response = await client
+        .post(
+          Uri.parse('$_base/users/password-reset'),
+          headers: _json,
+          body: jsonEncode({'email': email}),
+        )
+        .timeout(_timeout);
+    if (response.statusCode != 202) {
+      throw UserServiceException('Kod gönderilemedi (${response.statusCode}).');
+    }
+  }
+
+  static Future<AppUser> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+  }) async {
+    final response = await client
+        .post(
+          Uri.parse('$_base/users/password-reset/confirm'),
+          headers: _json,
+          body: jsonEncode({'email': email, 'code': code, 'password': password}),
+        )
+        .timeout(_timeout);
+    if (response.statusCode == 400) {
+      throw const UserServiceException('Kod hatalı ya da süresi dolmuş.');
+    }
+    if (response.statusCode != 200) {
+      throw UserServiceException('Şifre değiştirilemedi (${response.statusCode}).');
     }
     return _user(response);
   }

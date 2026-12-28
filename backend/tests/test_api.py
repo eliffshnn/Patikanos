@@ -37,7 +37,7 @@ def client():
     # Start from an empty database: importing app.main creates the tables
     # and seeds the 16 routes from docs/routes.geojson.
     with engine.begin() as conn:
-        conn.execute(text("DROP TABLE IF EXISTS login_tokens, history, favorites, users, routes CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS reset_codes, login_tokens, history, favorites, users, routes CASCADE"))
     from app.main import app
 
     class SignedInClient(TestClient):
@@ -62,7 +62,7 @@ def clean_users(client):
     from app.db import engine
 
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE login_tokens, history, favorites, users RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE reset_codes, login_tokens, history, favorites, users RESTART IDENTITY CASCADE"))
 
 
 def new_user(client, email="tuba@example.com"):
@@ -211,6 +211,117 @@ def test_same_email_with_other_case_is_409(client):
 
 def test_create_user_requires_fields(client):
     assert client.post("/users", json={"name": "Tuba"}).status_code == 422
+
+
+# ---------- e-mail & password reset ----------
+
+@pytest.fixture
+def mails(monkeypatch):
+    """Catches e-mails instead of sending them."""
+    sent = []
+    from app import mailer
+
+    monkeypatch.setattr(mailer, "send_mail", lambda to, subject, body: sent.append((to, body)) or True)
+    return sent
+
+
+def ask_code(client, mails, email="tuba@example.com"):
+    assert client.post("/users/password-reset", json={"email": email}).status_code == 202
+    return re.search(r"\b\d{6}\b", mails[-1][1])[0]
+
+
+def confirm(client, code, password="yeni-sifre-1", email="tuba@example.com"):
+    return client.post("/users/password-reset/confirm",
+                       json={"email": email, "code": code, "password": password})
+
+
+def age_code(minutes):
+    from sqlalchemy import text
+
+    from app.db import engine
+
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE reset_codes SET created_at = created_at - make_interval(mins => :m)"),
+                     {"m": minutes})
+
+
+def test_welcome_mail_on_sign_up(client, mails):
+    new_user(client)
+    assert [to for to, _ in mails] == ["tuba@example.com"]
+    assert PASSWORD not in mails[0][1]
+
+
+@pytest.mark.parametrize("email", ["yok", "a@b", "a@x.com, b@y.com", "a@x.com\nBcc: b@y.com", "A <a@x.com>"])
+def test_only_one_plain_address_is_accepted(client, mails, email):
+    r = client.post("/users", json={"name": "Tuba", "email": email, "password": PASSWORD})
+    assert r.status_code == 422
+    assert mails == []
+
+
+def test_reset_changes_password_and_signs_out_everywhere(client, mails):
+    uid = new_user(client)
+    code = ask_code(client, mails)
+    r = confirm(client, code)
+    assert r.status_code == 200
+    assert client.get(f"/users/{uid}/stats").status_code == 401  # old token
+    assert client.get(f"/users/{uid}/stats", headers=bearer(r.json()["token"])).status_code == 200
+
+    def login(password):
+        return client.post("/users/login", json={"email": "tuba@example.com", "password": password})
+
+    assert login(PASSWORD).status_code == 401
+    assert login("yeni-sifre-1").status_code == 200
+    assert confirm(client, code).status_code == 400  # a code works once
+
+
+def test_reset_for_unknown_email_looks_the_same_but_sends_nothing(client, mails):
+    new_user(client)
+    known = client.post("/users/password-reset", json={"email": "tuba@example.com"})
+    count = len(mails)
+    unknown = client.post("/users/password-reset", json={"email": "yok@example.com"})
+    assert (known.status_code, known.json()) == (unknown.status_code, unknown.json())
+    assert len(mails) == count
+
+
+def test_reset_code_expires(client, mails):
+    new_user(client)
+    code = ask_code(client, mails)
+    age_code(16)
+    assert confirm(client, code).status_code == 400
+
+
+def test_reset_code_is_blocked_after_five_wrong_tries(client, mails):
+    new_user(client)
+    code = ask_code(client, mails)
+    wrong = "000000" if code != "000000" else "111111"
+    for _ in range(5):
+        assert confirm(client, wrong).status_code == 400
+    assert confirm(client, code).status_code == 400
+
+
+def test_second_code_only_after_a_minute(client, mails):
+    new_user(client)
+    first = ask_code(client, mails)
+    count = len(mails)
+    client.post("/users/password-reset", json={"email": "tuba@example.com"})
+    assert len(mails) == count
+    age_code(2)
+    second = ask_code(client, mails)
+    assert len(mails) == count + 1
+    if first != second:
+        assert confirm(client, first).status_code == 400
+    assert confirm(client, second).status_code == 200
+
+
+def test_reset_needs_a_long_enough_password(client, mails):
+    new_user(client)
+    assert confirm(client, ask_code(client, mails), password="1234567").status_code == 422
+
+
+def test_sign_up_works_when_mail_server_is_down(client, monkeypatch):
+    monkeypatch.setenv("SMTP_HOST", "127.0.0.1")
+    monkeypatch.setenv("SMTP_PORT", "1")
+    new_user(client)
 
 
 # ---------- favorites ----------
