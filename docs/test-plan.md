@@ -8,7 +8,7 @@ This plan describes what we test in Patikanos, who takes part, and how we run an
 |---|---|---|---|
 | Unit | Weather scoring, best window, clothing tips | `pytest` (`backend/tests/`) | Every backend change |
 | API | `/weather/score` with a mocked Open-Meteo; `/routes`, `/users`, favorites, preferences, history and stats against a real PostGIS test database (`tests/test_api.py`, runs when `TEST_DATABASE_URL` is set, see `docs/backend-api.md`) | `pytest` + FastAPI `TestClient` | Every backend change |
-| Widget | Bottom navigation, route list (16 routes), adding a favorite | `flutter test` (`test/widget_test.dart`) | Every app change |
+| Widget | Bottom navigation, route list (16 routes), favorites, sign-up and login, activity preference, completing a route, history | `flutter test` (`test/`) | Every app change |
 | Manual device check | All screens on one iOS and one Android device | Simulator / emulator | Before each milestone demo |
 | Usability | Can new users complete the main tasks without help? | Moderated sessions (section 3) | After M3, again after fixes |
 
@@ -37,6 +37,10 @@ Run this list on an iOS simulator and an Android emulator before each demo, with
 | D14 | Profil → Bildirimler → turn off | Profil shows "Kapalı"; no new weather notifications are scheduled |
 | D15 | Harita tab | Swim cove markers (blue circles) appear on the coast; tapping one opens the cove |
 | D16 | Profil → Bildirimler → Sabah yüzme önerisi on | Setting is kept after reopening the app |
+| D17 | Çıkış yap → Atla → Zaten hesabın var mı? Giriş yap → same e-mail | Bugün opens with the same name, activity, favorites and totals |
+| D18 | Sign up with an e-mail that already has an account | The form switches to sign-in and keeps the e-mail |
+| D19 | Route detail → Rotayı tamamladım → save | Profil totals go up; the route is listed in Geçmişim and can be deleted |
+| D20 | Profil → Aktivite tercihi → Yürüyüş | Bugün has Yürüyüş selected |
 
 ## 3. Usability test
 
