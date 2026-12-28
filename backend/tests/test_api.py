@@ -8,6 +8,7 @@ Without TEST_DATABASE_URL these tests are skipped.
 """
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,14 @@ pytestmark = pytest.mark.skipif(
     not os.getenv("TEST_DATABASE_URL"),
     reason="TEST_DATABASE_URL is not set (see tests/conftest.py)",
 )
+
+
+PASSWORD = "patika-1234"
+TOKENS: dict[int, str] = {}  # user id -> token, filled by new_user
+
+
+def bearer(token):
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture(scope="module")
@@ -28,27 +37,38 @@ def client():
     # Start from an empty database: importing app.main creates the tables
     # and seeds the 16 routes from docs/routes.geojson.
     with engine.begin() as conn:
-        conn.execute(text("DROP TABLE IF EXISTS history, favorites, users, routes CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS login_tokens, history, favorites, users, routes CASCADE"))
     from app.main import app
 
-    with TestClient(app) as c:
+    class SignedInClient(TestClient):
+        """Sends the token of the user in the path, so tests read like the app's calls."""
+
+        def request(self, method, url, **kwargs):
+            owner = re.match(r"/users/(\d+)/", str(url))
+            if owner and int(owner[1]) in TOKENS and kwargs.get("headers") is None:
+                kwargs["headers"] = bearer(TOKENS[int(owner[1])])
+            return super().request(method, url, **kwargs)
+
+    with SignedInClient(app) as c:
         yield c
 
 
 @pytest.fixture(autouse=True)
 def clean_users(client):
     """Each test starts without users and favorites; routes stay."""
+    TOKENS.clear()
     from sqlalchemy import text
 
     from app.db import engine
 
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE history, favorites, users RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE login_tokens, history, favorites, users RESTART IDENTITY CASCADE"))
 
 
 def new_user(client, email="tuba@example.com"):
-    r = client.post("/users", json={"name": "Tuba", "email": email})
+    r = client.post("/users", json={"name": "Tuba", "email": email, "password": PASSWORD})
     assert r.status_code == 201
+    TOKENS[r.json()["id"]] = r.json()["token"]
     return r.json()["id"]
 
 
@@ -95,32 +115,100 @@ def test_seed_does_not_run_twice(client):
 # ---------- users ----------
 
 def test_create_user(client):
-    r = client.post("/users", json={"name": "Tuba", "email": "t@example.com"})
+    r = client.post("/users", json={"name": "Tuba", "email": "t@example.com", "password": PASSWORD})
     assert r.status_code == 201
-    assert r.json() == {"id": 1, "name": "Tuba", "email": "t@example.com", "preferences": {}}
+    body = r.json()
+    assert body.pop("token")
+    assert body == {"id": 1, "name": "Tuba", "email": "t@example.com", "preferences": {}}
 
 
 def test_duplicate_email_is_409(client):
     new_user(client, "same@example.com")
-    r = client.post("/users", json={"name": "Başka", "email": "same@example.com"})
+    r = client.post("/users", json={"name": "Başka", "email": "same@example.com", "password": PASSWORD})
     assert r.status_code == 409
+
 
 def test_login_returns_existing_user(client):
     uid = new_user(client, "Tuba@Example.com")
-    r = client.post("/users/login", json={"email": " tuba@example.com "})
+    r = client.post("/users/login", json={"email": " tuba@example.com ", "password": PASSWORD})
     assert r.status_code == 200
-    assert r.json() == {"id": uid, "name": "Tuba", "email": "Tuba@Example.com", "preferences": {}}
+    body = r.json()
+    assert body.pop("token") != TOKENS[uid]  # each device gets its own
+    assert body == {"id": uid, "name": "Tuba", "email": "Tuba@Example.com", "preferences": {}}
 
 
-def test_login_unknown_email_is_404(client):
-    assert client.post("/users/login", json={"email": "yok@example.com"}).status_code == 404
+def test_login_wrong_password_and_unknown_email_look_the_same(client):
+    new_user(client)
+    wrong = client.post("/users/login", json={"email": "tuba@example.com", "password": "yanlis-1234"})
+    unknown = client.post("/users/login", json={"email": "yok@example.com", "password": PASSWORD})
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json() == unknown.json()
+
+
+def test_short_password_is_422(client):
+    r = client.post("/users", json={"name": "Tuba", "email": "t@example.com", "password": "1234567"})
+    assert r.status_code == 422
+
+
+def test_password_is_not_stored_or_returned(client):
+    from sqlalchemy import text
+
+    from app.db import engine
+
+    r = client.post("/users", json={"name": "Tuba", "email": "t@example.com", "password": PASSWORD})
+    assert "password" not in r.text
+    with engine.connect() as conn:
+        stored = conn.execute(text("SELECT password_hash FROM users")).scalar_one()
+        token_hash = conn.execute(text("SELECT token_hash FROM login_tokens")).scalar_one()
+    assert PASSWORD not in stored
+    assert token_hash != r.json()["token"]
+
+
+def test_account_without_password_cannot_sign_in(client):
+    """Accounts created before passwords were added."""
+    from sqlalchemy import text
+
+    from app.db import engine
+
+    new_user(client)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE users SET password_hash = NULL"))
+    for password in ("", PASSWORD):
+        r = client.post("/users/login", json={"email": "tuba@example.com", "password": password})
+        assert r.status_code == 401
+
+
+USER_ENDPOINTS = [
+    ("GET", "favorites"), ("POST", "favorites"), ("DELETE", "favorites/R07"),
+    ("GET", "preferences"), ("PUT", "preferences"),
+    ("POST", "history"), ("GET", "history"), ("DELETE", "history/1"), ("GET", "stats"),
+]
+
+
+@pytest.mark.parametrize("method,path", USER_ENDPOINTS)
+def test_user_data_needs_the_owners_token(client, method, path):
+    a = new_user(client, "a@example.com")
+    b = new_user(client, "b@example.com")
+    url = f"/users/{a}/{path}"
+    assert client.request(method, url, headers={}).status_code == 401
+    assert client.request(method, url, headers=bearer("yanlis")).status_code == 401
+    assert client.request(method, url, headers=bearer(TOKENS[b])).status_code == 403
+
+
+def test_logout_ends_only_that_token(client):
+    uid = new_user(client)
+    other = client.post("/users/login", json={"email": "tuba@example.com", "password": PASSWORD}).json()["token"]
+    assert client.post("/users/logout", headers=bearer(other)).status_code == 204
+    assert client.get(f"/users/{uid}/stats", headers=bearer(other)).status_code == 401
+    assert client.get(f"/users/{uid}/stats").status_code == 200
 
 
 def test_same_email_with_other_case_is_409(client):
     new_user(client, "tuba@example.com")
-    r = client.post("/users", json={"name": "Tuba", "email": "TUBA@example.com"})
+    r = client.post("/users", json={"name": "Tuba", "email": "TUBA@example.com", "password": PASSWORD})
     assert r.status_code == 409
-    
+
+
 def test_create_user_requires_fields(client):
     assert client.post("/users", json={"name": "Tuba"}).status_code == 422
 
@@ -155,11 +243,6 @@ def test_favorite_unknown_route_is_404(client):
     assert r.json()["detail"] == "Route not found"
 
 
-def test_favorites_of_unknown_user_is_404(client):
-    assert client.get("/users/999/favorites").status_code == 404
-    assert client.post("/users/999/favorites", json={"route_id": "R07"}).status_code == 404
-
-
 def test_remove_missing_favorite_is_404(client):
     uid = new_user(client)
     assert client.delete(f"/users/{uid}/favorites/R07").status_code == 404
@@ -183,12 +266,6 @@ def test_preferences_default_empty_then_update(client):
     assert r.status_code == 200
     assert r.json() == prefs
     assert client.get(f"/users/{uid}/preferences").json() == prefs
-
-
-def test_preferences_of_unknown_user_is_404(client):
-    assert client.get("/users/999/preferences").status_code == 404
-    assert client.put("/users/999/preferences", json={"preferences": {}}).status_code == 404
-
 
 
 # ---------- history & stats (B-5) ----------
@@ -255,11 +332,9 @@ def test_history_rejects_bad_values(client):
         assert r.status_code == 422, bad
 
 
-def test_history_unknown_route_or_user_is_404(client):
+def test_history_unknown_route_is_404(client):
     uid = new_user(client)
     assert client.post(f"/users/{uid}/history", json={"route_id": "R99"}).status_code == 404
-    assert client.post("/users/999/history", json={"route_id": "R07"}).status_code == 404
-    assert client.get("/users/999/history").status_code == 404
 
 
 def test_history_delete_only_own_entry(client):
@@ -292,8 +367,6 @@ def test_stats(client):
     assert (stats["walking"], stats["cycling"]) == (2, 0)
 
 
-def test_stats_of_unknown_user_is_404(client):
-    assert client.get("/users/999/stats").status_code == 404
 
 # ---------- nearest routes (MR-10, #38) ----------
 # Start points come from docs/routes.geojson, so the tests read them from there:

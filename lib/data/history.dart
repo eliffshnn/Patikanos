@@ -84,7 +84,7 @@ class HistoryService {
     final response = await client
         .post(
           _uri('history'),
-          headers: {'Content-Type': 'application/json'},
+          headers: {'Content-Type': 'application/json', ...Session.authHeaders},
           body: jsonEncode({'route_id': routeId, 'duration_min': durationMin}),
         )
         .timeout(_timeout);
@@ -98,7 +98,7 @@ class HistoryService {
 
   /// En yeni kayıt başta.
   static Future<List<HistoryEntry>> list() async {
-    final response = await client.get(_uri('history?limit=100')).timeout(_timeout);
+    final response = await client.get(_uri('history?limit=100'), headers: Session.authHeaders).timeout(_timeout);
     if (response.statusCode != 200) {
       throw UserServiceException('Geçmiş yüklenemedi (${response.statusCode}).');
     }
@@ -109,7 +109,7 @@ class HistoryService {
   }
 
   static Future<void> remove(int entryId) async {
-    final response = await client.delete(_uri('history/$entryId')).timeout(_timeout);
+    final response = await client.delete(_uri('history/$entryId'), headers: Session.authHeaders).timeout(_timeout);
     // 404 = zaten silinmiş, sonuç aynı
     if (response.statusCode != 204 && response.statusCode != 404) {
       throw UserServiceException('Kayıt silinemedi (${response.statusCode}).');
@@ -127,7 +127,7 @@ class HistoryService {
     }
     if (userId == null) return;
     try {
-      final response = await client.get(_uri('stats')).timeout(_timeout);
+      final response = await client.get(_uri('stats'), headers: Session.authHeaders).timeout(_timeout);
       if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}');
       if (_userId != userId) return; // bu arada kullanıcı değişti
       stats.value = HistoryStats.fromJson(_decode(response) as Map<String, dynamic>);

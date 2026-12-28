@@ -35,6 +35,17 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(200), unique=True)
     preferences: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Salted scrypt hash (app/auth.py); empty for accounts made before passwords
+    password_hash: Mapped[str | None] = mapped_column(String(200))
+
+
+class LoginToken(Base):
+    """One signed-in device. Deleted on sign-out."""
+    __tablename__ = "login_tokens"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class Favorite(Base):

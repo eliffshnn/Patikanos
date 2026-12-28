@@ -28,7 +28,7 @@ const _stats = {
   'walking': 1,
   'cycling': 0,
 };
-const _user = SessionData(userId: 7, name: 'Tuba', email: 't@x.com', activity: 'Yürüyüş');
+const _user = SessionData(userId: 7, token: 'anahtar', name: 'Tuba', email: 't@x.com', activity: 'Yürüyüş');
 const _guest = SessionData(name: 'Tuba', email: '', activity: 'Yürüyüş');
 
 void main() {
@@ -39,6 +39,7 @@ void main() {
 
   test('rota eklenince kayıt döner ve istatistik güncellenir', () async {
     HistoryService.client = MockClient((req) async {
+      expect(req.headers['Authorization'], 'Bearer anahtar');
       if (req.method == 'POST') {
         expect(req.url.path, '/users/7/history');
         expect(jsonDecode(req.body), {'route_id': 'R07', 'duration_min': 95});
@@ -58,6 +59,7 @@ void main() {
 
   test('geçmiş listesi okunur', () async {
     HistoryService.client = MockClient((req) async {
+      expect(req.headers['Authorization'], 'Bearer anahtar');
       expect(req.url.queryParameters['limit'], '100');
       return _json([_entry]);
     });

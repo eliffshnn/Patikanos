@@ -217,7 +217,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final (label, code) = picked;
     final userId = session?.userId;
     try {
-      if (userId != null) await UserService.updatePreferences(userId, {'activity': code});
+      if (userId != null) {
+        await UserService.updatePreferences(userId, {'activity': code}, token: session?.token);
+      }
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Tercih kaydedilemedi. Bağlantını kontrol edip tekrar dene.')),
@@ -226,6 +228,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
     await Session.save(SessionData(
       userId: userId,
+      token: session?.token,
       name: session?.name ?? '',
       email: session?.email ?? '',
       activity: label,

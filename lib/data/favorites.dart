@@ -63,7 +63,7 @@ class Favorites {
 
     try {
       final response = await client
-          .get(Uri.parse('${ApiConfig.baseUrl}/users/$userId/favorites'))
+          .get(Uri.parse('${ApiConfig.baseUrl}/users/$userId/favorites'), headers: Session.authHeaders)
           .timeout(_timeout);
       if (_userId != userId) return; // bu arada kullanıcı değişti
       if (response.statusCode == 404) {
@@ -99,11 +99,11 @@ class Favorites {
     try {
       final base = '${ApiConfig.baseUrl}/users/$userId/favorites';
       final response = wasFav
-          ? await client.delete(Uri.parse('$base/$id')).timeout(_timeout)
+          ? await client.delete(Uri.parse('$base/$id'), headers: Session.authHeaders).timeout(_timeout)
           : await client
               .post(
                 Uri.parse(base),
-                headers: {'Content-Type': 'application/json'},
+                headers: {'Content-Type': 'application/json', ...Session.authHeaders},
                 body: jsonEncode({'route_id': id}),
               )
               .timeout(_timeout);

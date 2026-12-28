@@ -21,7 +21,7 @@ http.Response _features(List<String> ids) => http.Response(
       200,
     );
 
-const _user = SessionData(userId: 7, name: 'Tuba', email: 't@x.com', activity: 'Bisiklet');
+const _user = SessionData(userId: 7, token: 'anahtar', name: 'Tuba', email: 't@x.com', activity: 'Bisiklet');
 const _offlineUser = SessionData(name: 'Tuba', email: 't@x.com', activity: 'Bisiklet');
 
 void main() {
@@ -51,6 +51,7 @@ void main() {
     var fail = false;
     Favorites.client = MockClient((req) async {
       calls.add('${req.method} ${req.url.path}');
+      expect(req.headers['Authorization'], 'Bearer anahtar');
       if (req.method == 'GET') return _features([]);
       return http.Response('', fail ? 500 : 201);
     });

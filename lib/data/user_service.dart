@@ -23,11 +23,14 @@ String activityLabel(String? code) {
 
 /// Backend'deki kullanıcı (POST /users ve POST /users/login cevabı).
 class AppUser {
-  const AppUser({required this.id, required this.name, required this.email, this.activityCode});
+  const AppUser({required this.id, required this.name, required this.email, required this.token, this.activityCode});
 
   final int id;
   final String name;
   final String email;
+
+  /// Oturum anahtarı; hesaba ait isteklerde gönderilir.
+  final String token;
 
   /// Kayıtlı tercih: 'cycling', 'walking' veya 'both'; yoksa null.
   final String? activityCode;
@@ -36,6 +39,7 @@ class AppUser {
         id: json['id'] as int,
         name: json['name'] as String,
         email: json['email'] as String,
+        token: json['token'] as String,
         activityCode: (json['preferences'] as Map<String, dynamic>?)?['activity'] as String?,
       );
 }
@@ -54,7 +58,7 @@ class EmailTakenException extends UserServiceException {
   const EmailTakenException() : super('Bu e-posta zaten kayıtlı.');
 }
 
-/// /users, /users/login ve /users/{id}/preferences uç noktalarıyla konuşur.
+/// /users, /users/login, /users/logout ve /users/{id}/preferences uç noktalarıyla konuşur.
 class UserService {
   /// Testlerde sahte istemci vermek için değiştirilebilir.
   @visibleForTesting
@@ -67,12 +71,13 @@ class UserService {
   static Future<AppUser> createUser({
     required String name,
     required String email,
+    required String password,
   }) async {
     final response = await client
         .post(
           Uri.parse('$_base/users'),
           headers: _json,
-          body: jsonEncode({'name': name, 'email': email}),
+          body: jsonEncode({'name': name, 'email': email, 'password': password}),
         )
         .timeout(_timeout);
 
@@ -84,18 +89,17 @@ class UserService {
     return _user(response);
   }
 
-  /// Var olan hesaba e-postayla giriş (şifre yok, yalnızca ders demosu için).
-  static Future<AppUser> login(String email) async {
+  static Future<AppUser> login({required String email, required String password}) async {
     final response = await client
         .post(
           Uri.parse('$_base/users/login'),
           headers: _json,
-          body: jsonEncode({'email': email}),
+          body: jsonEncode({'email': email, 'password': password}),
         )
         .timeout(_timeout);
 
-    if (response.statusCode == 404) {
-      throw const UserServiceException('Bu e-postayla kayıtlı hesap yok.');
+    if (response.statusCode == 401) {
+      throw const UserServiceException('E-posta veya şifre hatalı.');
     }
     if (response.statusCode != 200) {
       throw UserServiceException('Giriş yapılamadı (${response.statusCode}).');
@@ -103,14 +107,27 @@ class UserService {
     return _user(response);
   }
 
+  /// Oturumu sunucuda da kapatır. Ulaşılamazsa cihazdan çıkış yine yapılır.
+  static Future<void> logout(String token) async {
+    try {
+      await client.post(Uri.parse('$_base/users/logout'), headers: bearer(token)).timeout(_timeout);
+    } catch (e) {
+      debugPrint('Oturum sunucuda kapatılamadı: $e');
+    }
+  }
+
+  static Map<String, String> bearer(String? token) =>
+      {if (token != null) 'Authorization': 'Bearer $token'};
+
   static Future<void> updatePreferences(
     int userId,
-    Map<String, dynamic> preferences,
-  ) async {
+    Map<String, dynamic> preferences, {
+    required String? token,
+  }) async {
     final response = await client
         .put(
           Uri.parse('$_base/users/$userId/preferences'),
-          headers: _json,
+          headers: {..._json, ...bearer(token)},
           body: jsonEncode({'preferences': preferences}),
         )
         .timeout(_timeout);
@@ -127,9 +144,12 @@ class UserService {
 
 /// Onboarding'de girilen bilgiler. [userId] backend'e ulaşılamadan devam edildiyse null.
 class SessionData {
-  const SessionData({this.userId, required this.name, required this.email, required this.activity});
+  const SessionData({this.userId, this.token, required this.name, required this.email, required this.activity});
 
   final int? userId;
+
+  /// Girişte sunucudan gelen anahtar; hesap yoksa null.
+  final String? token;
   final String name;
   final String email;
 
@@ -141,6 +161,7 @@ class SessionData {
 class Session {
   static const _kOnboarded = 'onboarding_done';
   static const _kUserId = 'user_id';
+  static const _kToken = 'token';
   static const _kName = 'name';
   static const _kEmail = 'email';
   static const _kActivity = 'activity';
@@ -148,12 +169,18 @@ class Session {
   /// Ekranlar bunu dinler; giriş/çıkışta kendiliğinden güncellenir.
   static final current = ValueNotifier<SessionData?>(null);
 
+  /// Hesaba ait isteklere eklenen başlık.
+  static Map<String, String> get authHeaders => UserService.bearer(current.value?.token);
+
   /// Uygulama açılırken bir kez çağrılır. Onboarding tamamlandıysa true döner.
   static Future<bool> load() async {
     final prefs = await SharedPreferences.getInstance();
     if (!(prefs.getBool(_kOnboarded) ?? false)) return false;
+    // Şifreli girişten önce açılmış oturum: bir kez yeniden giriş gerekir
+    if (prefs.getInt(_kUserId) != null && prefs.getString(_kToken) == null) return false;
     current.value = SessionData(
       userId: prefs.getInt(_kUserId),
+      token: prefs.getString(_kToken),
       name: prefs.getString(_kName) ?? '',
       email: prefs.getString(_kEmail) ?? '',
       activity: prefs.getString(_kActivity) ?? 'Bisiklet',
@@ -168,6 +195,11 @@ class Session {
     } else {
       await prefs.remove(_kUserId);
     }
+    if (data.token != null) {
+      await prefs.setString(_kToken, data.token!);
+    } else {
+      await prefs.remove(_kToken);
+    }
     await prefs.setString(_kName, data.name);
     await prefs.setString(_kEmail, data.email);
     await prefs.setString(_kActivity, data.activity);
@@ -177,8 +209,10 @@ class Session {
 
   /// Çıkış: cihazdaki bilgileri siler. Backend'deki kullanıcı kaydı silinmez.
   static Future<void> clear() async {
+    final token = current.value?.token;
+    if (token != null) UserService.logout(token); // beklemeden
     final prefs = await SharedPreferences.getInstance();
-    for (final k in [_kOnboarded, _kUserId, _kName, _kEmail, _kActivity]) {
+    for (final k in [_kOnboarded, _kUserId, _kToken, _kName, _kEmail, _kActivity]) {
       await prefs.remove(k);
     }
     current.value = null;

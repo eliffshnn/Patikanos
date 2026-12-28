@@ -37,10 +37,11 @@ Run this list on an iOS simulator and an Android emulator before each demo, with
 | D14 | Profil → Bildirimler → turn off | Profil shows "Kapalı"; no new weather notifications are scheduled |
 | D15 | Harita tab | Swim cove markers (blue circles) appear on the coast; tapping one opens the cove |
 | D16 | Profil → Bildirimler → Sabah yüzme önerisi on | Setting is kept after reopening the app |
-| D17 | Çıkış yap → Atla → Zaten hesabın var mı? Giriş yap → same e-mail | Bugün opens with the same name, activity, favorites and totals |
+| D17 | Çıkış yap → Atla → Zaten hesabın var mı? Giriş yap → same e-mail and password | Bugün opens with the same name, activity, favorites and totals |
 | D18 | Sign up with an e-mail that already has an account | The form switches to sign-in and keeps the e-mail |
 | D19 | Route detail → Rotayı tamamladım → save | Profil totals go up; the route is listed in Geçmişim and can be deleted |
 | D20 | Profil → Aktivite tercihi → Yürüyüş | Bugün has Yürüyüş selected |
+| D21 | Sign in with a wrong password | "E-posta veya şifre hatalı." and the form stays open |
 
 ## 3. Usability test
 

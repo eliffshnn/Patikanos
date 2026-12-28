@@ -38,7 +38,7 @@ void main() {
     expect(find.text('Adını yazar mısın?'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'Tuba');
-    await tester.enterText(find.byType(TextField).last, 'mail-degil');
+    await tester.enterText(find.byType(TextField).at(1), 'mail-degil');
     await tester.tap(find.text('Keşfetmeye başla'));
     await tester.pumpAndSettle();
     expect(find.text('Geçerli bir e-posta adresi gir.'), findsOneWidget);

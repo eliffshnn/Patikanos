@@ -323,6 +323,7 @@ class _SetupPage extends StatefulWidget {
 class _SetupPageState extends State<_SetupPage> {
   final _name = TextEditingController();
   final _email = TextEditingController();
+  final _password = TextEditingController();
   int _selected = 0;
   bool _loading = false;
   String? _error;
@@ -337,6 +338,7 @@ class _SetupPageState extends State<_SetupPage> {
   void dispose() {
     _name.dispose();
     _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -346,37 +348,44 @@ class _SetupPageState extends State<_SetupPage> {
         _offline = false;
       });
 
-  Future<SessionData> _signIn(String email) async {
-    final user = await UserService.login(email);
+  Future<SessionData> _signIn(String email, String password) async {
+    final user = await UserService.login(email: email, password: password);
     return SessionData(
       userId: user.id,
+      token: user.token,
       name: user.name,
       email: user.email,
       activity: activityLabel(user.activityCode),
     );
   }
 
-  Future<SessionData> _signUp(String name, String email) async {
+  Future<SessionData> _signUp(String name, String email, String password) async {
     final (label, code) = activityOptions[_selected];
-    final user = await UserService.createUser(name: name, email: email);
+    final user = await UserService.createUser(name: name, email: email, password: password);
     try {
-      await UserService.updatePreferences(user.id, {'activity': code});
+      await UserService.updatePreferences(user.id, {'activity': code}, token: user.token);
     } catch (e) {
       // Hesap açıldı; tercih cihazda duruyor, profilden yeniden kaydedilebilir
       debugPrint('Tercih kaydedilemedi: $e');
     }
-    return SessionData(userId: user.id, name: user.name, email: user.email, activity: label);
+    return SessionData(
+        userId: user.id, token: user.token, name: user.name, email: user.email, activity: label);
   }
 
   Future<void> _submit() async {
     final name = _name.text.trim();
     final email = _email.text.trim();
+    final password = _password.text;
     if (!_login && name.isEmpty) {
       setState(() => _error = 'Adını yazar mısın?');
       return;
     }
     if (!email.contains('@') || !email.contains('.')) {
       setState(() => _error = 'Geçerli bir e-posta adresi gir.');
+      return;
+    }
+    if (password.length < 8) {
+      setState(() => _error = 'Şifre en az 8 karakter olmalı.');
       return;
     }
 
@@ -388,10 +397,10 @@ class _SetupPageState extends State<_SetupPage> {
     });
 
     try {
-      await Session.save(_login ? await _signIn(email) : await _signUp(name, email));
+      await Session.save(_login ? await _signIn(email, password) : await _signUp(name, email, password));
       if (mounted) widget.onDone();
     } on EmailTakenException {
-      // Hesap zaten var: e-posta yazılı kalır, tek dokunuşla giriş yapılır
+      // Hesap zaten var: yazılanlar kalır, giriş formuna geçilir
       if (mounted) _setLogin(true, error: 'Bu e-posta zaten kayıtlı. Giriş yapabilirsin.');
     } on UserServiceException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -505,7 +514,18 @@ class _SetupPageState extends State<_SetupPage> {
                           hint: 'ornek@mail.com',
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.email],
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 10),
+                        const _Label('ŞİFRE'),
+                        const SizedBox(height: 5),
+                        _GlassField(
+                          controller: _password,
+                          hint: _login ? 'Şifreni yaz' : 'En az 8 karakter',
+                          keyboardType: TextInputType.visiblePassword,
+                          autofillHints: [_login ? AutofillHints.password : AutofillHints.newPassword],
                           textInputAction: TextInputAction.done,
+                          password: true,
                           onSubmitted: (_) => _submit(),
                         ),
                         if (_error != null) ...[
@@ -669,13 +689,14 @@ class _ActivityPicker extends StatelessWidget {
   }
 }
 
-class _GlassField extends StatelessWidget {
+class _GlassField extends StatefulWidget {
   const _GlassField({
     required this.controller,
     required this.hint,
     required this.keyboardType,
     required this.autofillHints,
     required this.textInputAction,
+    this.password = false,
     this.onSubmitted,
   });
 
@@ -686,6 +707,16 @@ class _GlassField extends StatelessWidget {
   final TextInputAction textInputAction;
   final ValueChanged<String>? onSubmitted;
 
+  /// Yazılanı gizler, göz simgesiyle gösterilebilir.
+  final bool password;
+
+  @override
+  State<_GlassField> createState() => _GlassFieldState();
+}
+
+class _GlassFieldState extends State<_GlassField> {
+  late bool _hidden = widget.password;
+
   @override
   Widget build(BuildContext context) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
@@ -695,19 +726,34 @@ class _GlassField extends StatelessWidget {
         );
 
     return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      autofillHints: autofillHints,
-      textInputAction: textInputAction,
-      onSubmitted: onSubmitted,
+      controller: widget.controller,
+      keyboardType: widget.keyboardType,
+      autofillHints: widget.autofillHints,
+      textInputAction: widget.textInputAction,
+      onSubmitted: widget.onSubmitted,
+      obscureText: _hidden,
+      autocorrect: !widget.password,
+      enableSuggestions: !widget.password,
       cursorColor: AppColors.onDark,
       style: AppText.body.copyWith(color: AppColors.onDark),
       decoration: InputDecoration(
-        hintText: hint,
+        hintText: widget.hint,
         hintStyle: AppText.body.copyWith(color: AppColors.onDarkSubtle),
         filled: true,
         fillColor: AppColors.glass,
         isDense: true,
+        suffixIcon: widget.password
+            ? IconButton(
+                onPressed: () => setState(() => _hidden = !_hidden),
+                tooltip: _hidden ? 'Şifreyi göster' : 'Şifreyi gizle',
+                icon: Icon(
+                  _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  size: 20,
+                  color: AppColors.onDarkMuted,
+                ),
+              )
+            : null,
+        suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 40),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: border(AppColors.glassBorder),

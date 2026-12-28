@@ -16,6 +16,7 @@ const _user = {
   'id': 7,
   'name': 'Tuba',
   'email': 'tuba@example.com',
+  'token': 'anahtar',
   'preferences': {'activity': 'walking'},
 };
 
@@ -49,6 +50,7 @@ void main() {
   testWidgets('Logging in restores the name and activity of the account', (tester) async {
     UserService.client = MockClient((request) async {
       expect(request.url.path, '/users/login');
+      expect(jsonDecode(request.body), {'email': 'tuba@example.com', 'password': 'patika-1234'});
       return _json(_user, 200);
     });
     await openSetup(tester);
@@ -57,33 +59,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ADIN'), findsNothing);
 
-    await tester.enterText(find.byType(TextField), 'tuba@example.com');
+    await tester.enterText(find.byType(TextField).first, 'tuba@example.com');
+    await tester.enterText(find.byType(TextField).last, 'patika-1234');
     await tester.tap(find.text('Giriş yap'));
     await tester.pumpAndSettle();
 
     expect(find.text('MERHABA, TUBA 👋'), findsOneWidget);
     expect(Session.current.value!.userId, 7);
+    expect(Session.current.value!.token, 'anahtar');
     expect(Session.current.value!.activity, 'Yürüyüş');
   });
 
-  testWidgets('Unknown e-mail shows an error and stays on the form', (tester) async {
-    UserService.client = MockClient((_) async => _json({'detail': 'User not found'}, 404));
+  testWidgets('Wrong e-mail or password shows an error and stays on the form', (tester) async {
+    UserService.client = MockClient((_) async => _json({'detail': 'Wrong e-mail or password'}, 401));
     await openSetup(tester);
     await tester.tap(find.text('Zaten hesabın var mı? Giriş yap'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'yok@example.com');
+    await tester.enterText(find.byType(TextField).first, 'yok@example.com');
+    await tester.enterText(find.byType(TextField).last, 'patika-1234');
     await tester.tap(find.text('Giriş yap'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bu e-postayla kayıtlı hesap yok.'), findsOneWidget);
+    expect(find.text('E-posta veya şifre hatalı.'), findsOneWidget);
     expect(Session.current.value, isNull);
   });
 
   testWidgets('Signing up with a taken e-mail offers login and keeps the e-mail', (tester) async {
     UserService.client = MockClient((_) async => _json({'detail': 'Email already registered'}, 409));
     await openSetup(tester);
-    await tester.enterText(find.byType(TextField).first, 'Tuba');
-    await tester.enterText(find.byType(TextField).last, 'tuba@example.com');
+    await tester.enterText(find.byType(TextField).at(0), 'Tuba');
+    await tester.enterText(find.byType(TextField).at(1), 'tuba@example.com');
+    await tester.enterText(find.byType(TextField).at(2), 'patika-1234');
     await tester.tap(find.text('Keşfetmeye başla'));
     await tester.pumpAndSettle();
 
@@ -92,11 +98,50 @@ void main() {
     expect(find.text('tuba@example.com'), findsOneWidget);
   });
 
+  testWidgets('A short password is not sent', (tester) async {
+    UserService.client = MockClient((_) async => fail('istek atılmamalıydı'));
+    await openSetup(tester);
+    await tester.enterText(find.byType(TextField).at(0), 'Tuba');
+    await tester.enterText(find.byType(TextField).at(1), 'tuba@example.com');
+    await tester.enterText(find.byType(TextField).at(2), '1234567');
+    await tester.tap(find.text('Keşfetmeye başla'));
+    await tester.pumpAndSettle();
+    expect(find.text('Şifre en az 8 karakter olmalı.'), findsOneWidget);
+  });
+
+  testWidgets('The password is hidden until the eye icon is tapped', (tester) async {
+    await openSetup(tester);
+    bool hidden() => tester.widget<TextField>(find.byType(TextField).last).obscureText;
+    expect(hidden(), isTrue);
+    await tester.tap(find.byTooltip('Şifreyi göster'));
+    await tester.pump();
+    expect(hidden(), isFalse);
+  });
+
+  test('A session saved before passwords has to sign in again', () async {
+    SharedPreferences.setMockInitialValues({'onboarding_done': true, 'user_id': 7, 'name': 'Tuba'});
+    expect(await Session.load(), isFalse);
+  });
+
+  test('Signing out also ends the session on the server', () async {
+    http.Request? sent;
+    UserService.client = MockClient((request) async {
+      sent = request;
+      return http.Response('', 204);
+    });
+    await Session.save(const SessionData(
+        userId: 7, token: 'anahtar', name: 'Tuba', email: 'tuba@example.com', activity: 'Bisiklet'));
+    await Session.clear();
+    expect(sent!.url.path, '/users/logout');
+    expect(sent!.headers['Authorization'], 'Bearer anahtar');
+    expect(await Session.load(), isFalse);
+  });
+
   group('Activity preference on the profile', () {
     Future<void> pickWalking(WidgetTester tester) async {
       bigPhone(tester);
       Session.current.value = const SessionData(
-          userId: 7, name: 'Tuba', email: 'tuba@example.com', activity: 'Bisiklet');
+          userId: 7, token: 'anahtar', name: 'Tuba', email: 'tuba@example.com', activity: 'Bisiklet');
       await tester.pumpWidget(const MyApp());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Profil'));
@@ -111,6 +156,7 @@ void main() {
       Object? sent;
       UserService.client = MockClient((request) async {
         expect(request.url.path, '/users/7/preferences');
+        expect(request.headers['Authorization'], 'Bearer anahtar');
         sent = jsonDecode(request.body);
         return _json({'activity': 'walking'}, 200);
       });

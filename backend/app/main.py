@@ -10,12 +10,14 @@ from shapely.geometry import mapping
 from sqlalchemy import any_, func, select, text
 from sqlalchemy.orm import Session
 
+from app.auth import create_token, current_token, hash_password, require_owner, verify_password
 from app.db import Base, engine, get_db
 from app.fire import router as fire_router
-from app.models import Favorite, History, Route, User
+from app.models import Favorite, History, LoginToken, Route, User
 from app.seed_routes import seed_if_empty
 from app.swim.router import router as swim_router
 from app.weather.router import router as weather_router
+from app.weather.security import rate_limit
 
 # PostGIS must be enabled before the routes table (geometry column) is created.
 # The postgis Docker image does this already; a plain PostgreSQL does not.
@@ -23,6 +25,9 @@ with engine.begin() as conn:
     conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis"))
 # Create tables on startup (routes, users, favorites, history) if they do not exist yet
 Base.metadata.create_all(bind=engine)
+# create_all does not add columns to a users table that already exists
+with engine.begin() as conn:
+    conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(200)"))
 # B-2: an empty database gets the routes from docs/routes.geojson automatically
 seed_if_empty()
 
@@ -118,6 +123,7 @@ def get_route(route_id: str, db: Session = Depends(get_db)):
 class UserIn(BaseModel):
     name: str
     email: str
+    password: Annotated[str, Field(min_length=8, max_length=128)]
 
 
 class FavoriteIn(BaseModel):
@@ -137,6 +143,7 @@ def get_user_or_404(user_id: int, db: Session) -> User:
 
 class LoginIn(BaseModel):
     email: str
+    password: Annotated[str, Field(max_length=128)]
 
 
 def user_to_dict(user: User) -> dict:
@@ -150,26 +157,35 @@ def find_user_by_email(email: str, db: Session) -> User | None:
     return db.scalars(query.order_by(User.id)).first()
 
 
-@app.post("/users", status_code=201)
+@app.post("/users", status_code=201, dependencies=[Depends(rate_limit)])
 def create_user(body: UserIn, db: Session = Depends(get_db)):
     if find_user_by_email(body.email, db):
         raise HTTPException(status_code=409, detail="Email already registered")
-    user = User(name=body.name, email=body.email.strip(), preferences={})
+    user = User(name=body.name, email=body.email.strip(), preferences={},
+                password_hash=hash_password(body.password))
     db.add(user)
     db.commit()
     db.refresh(user)
-    return user_to_dict(user)
+    return {**user_to_dict(user), "token": create_token(user, db)}
 
 
-# Course demo only: there is no password, so knowing the e-mail is enough.
-@app.post("/users/login")
+@app.post("/users/login", dependencies=[Depends(rate_limit)])
 def login(body: LoginIn, db: Session = Depends(get_db)):
     user = find_user_by_email(body.email, db)
-    if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
-    return user_to_dict(user)
+    # Same answer for an unknown e-mail and a wrong password
+    if not verify_password(body.password, user.password_hash if user else None):
+        raise HTTPException(status_code=401, detail="Wrong e-mail or password")
+    return {**user_to_dict(user), "token": create_token(user, db)}
 
-@app.get("/users/{user_id}/favorites")
+
+@app.post("/users/logout", status_code=204)
+def logout(token: LoginToken = Depends(current_token), db: Session = Depends(get_db)):
+    db.delete(token)
+    db.commit()
+    return Response(status_code=204)
+
+
+@app.get("/users/{user_id}/favorites", dependencies=[Depends(require_owner)])
 def list_favorites(user_id: int, db: Session = Depends(get_db)):
     get_user_or_404(user_id, db)
     query = (
@@ -185,7 +201,7 @@ def list_favorites(user_id: int, db: Session = Depends(get_db)):
     }
 
 
-@app.post("/users/{user_id}/favorites", status_code=201)
+@app.post("/users/{user_id}/favorites", status_code=201, dependencies=[Depends(require_owner)])
 def add_favorite(user_id: int, body: FavoriteIn, db: Session = Depends(get_db)):
     get_user_or_404(user_id, db)
     if db.get(Route, body.route_id) is None:
@@ -197,7 +213,7 @@ def add_favorite(user_id: int, body: FavoriteIn, db: Session = Depends(get_db)):
     return {"user_id": user_id, "route_id": body.route_id}
 
 
-@app.delete("/users/{user_id}/favorites/{route_id}", status_code=204)
+@app.delete("/users/{user_id}/favorites/{route_id}", status_code=204, dependencies=[Depends(require_owner)])
 def remove_favorite(user_id: int, route_id: str, db: Session = Depends(get_db)):
     favorite = db.get(Favorite, (user_id, route_id))
     if favorite is None:
@@ -207,12 +223,12 @@ def remove_favorite(user_id: int, route_id: str, db: Session = Depends(get_db)):
     return Response(status_code=204)
 
 
-@app.get("/users/{user_id}/preferences")
+@app.get("/users/{user_id}/preferences", dependencies=[Depends(require_owner)])
 def get_preferences(user_id: int, db: Session = Depends(get_db)):
     return get_user_or_404(user_id, db).preferences
 
 
-@app.put("/users/{user_id}/preferences")
+@app.put("/users/{user_id}/preferences", dependencies=[Depends(require_owner)])
 def update_preferences(user_id: int, body: PreferencesIn, db: Session = Depends(get_db)):
     user = get_user_or_404(user_id, db)
     user.preferences = body.preferences
@@ -245,7 +261,7 @@ def history_to_dict(h: History, r: Route) -> dict:
     }
 
 
-@app.post("/users/{user_id}/history", status_code=201)
+@app.post("/users/{user_id}/history", status_code=201, dependencies=[Depends(require_owner)])
 def add_history(user_id: int, body: HistoryIn, db: Session = Depends(get_db)):
     get_user_or_404(user_id, db)
     route = db.get(Route, body.route_id)
@@ -277,7 +293,7 @@ def add_history(user_id: int, body: HistoryIn, db: Session = Depends(get_db)):
     return history_to_dict(entry, route)
 
 
-@app.get("/users/{user_id}/history")
+@app.get("/users/{user_id}/history", dependencies=[Depends(require_owner)])
 def list_history(
     user_id: int,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -294,7 +310,7 @@ def list_history(
     return [history_to_dict(h, r) for h, r in rows]
 
 
-@app.delete("/users/{user_id}/history/{entry_id}", status_code=204)
+@app.delete("/users/{user_id}/history/{entry_id}", status_code=204, dependencies=[Depends(require_owner)])
 def remove_history(user_id: int, entry_id: int, db: Session = Depends(get_db)):
     entry = db.get(History, entry_id)
     if entry is None or entry.user_id != user_id:
@@ -304,7 +320,7 @@ def remove_history(user_id: int, entry_id: int, db: Session = Depends(get_db)):
     return Response(status_code=204)
 
 
-@app.get("/users/{user_id}/stats")
+@app.get("/users/{user_id}/stats", dependencies=[Depends(require_owner)])
 def get_stats(user_id: int, db: Session = Depends(get_db)):
     """Totals for the profile screen: how many routes, how far, how long."""
     get_user_or_404(user_id, db)

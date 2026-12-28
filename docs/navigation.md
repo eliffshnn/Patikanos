@@ -23,7 +23,7 @@ flowchart TD
 
     subgraph Onboarding["OnboardingScreen · 3 pages"]
         direction LR
-        O1["Intro"] -- "Başlayalım" --> O2["Smart timing"] -- "Devam" --> O3["Sign up: activity, name, e-mail<br/>or sign in: e-mail"]
+        O1["Intro"] -- "Başlayalım" --> O2["Smart timing"] -- "Devam" --> O3["Sign up: activity, name, e-mail, password<br/>or sign in: e-mail, password"]
         O1 -. "Atla" .-> O3
     end
     O3 -- "Keşfetmeye başla<br/>(POST /users)<br/>or Giriş yap (POST /users/login)" --> Home
