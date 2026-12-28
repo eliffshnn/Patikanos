@@ -171,4 +171,15 @@ void main() {
     expect(find.byType(CoveScreen), findsOneWidget);
     expect(find.text('Ölüdeniz'), findsOneWidget);
   });
+
+  testWidgets('tomorrow list shows the day\'s highest wave', (tester) async {
+    final tomorrow = {...cove('kabak', 'Kabak Koyu', 4, 21.0), 'wave': null, 'max_wave': 1.2};
+    final body = jsonEncode({'day': 'tomorrow', 'coves': [tomorrow]});
+    WeatherService.client = MockClient((request) async => http.Response.bytes(utf8.encode(body), 200,
+        headers: {'content-type': 'application/json; charset=utf-8'}));
+    await tester.pumpWidget(app(const SwimScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dalga en çok 1.2 m'), findsOneWidget);
+  });
 }

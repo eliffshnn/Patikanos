@@ -27,6 +27,7 @@ class CoveSummary {
   final int? nowScore;
   final double? waterTemp;
   final double? wave;
+  final double? maxWave; // gün içindeki en yüksek dalga (yarın için)
   final String? bestStart;
   final String? bestEnd;
 
@@ -38,6 +39,7 @@ class CoveSummary {
         nowScore = (j['now_score'] as num?)?.toInt(),
         waterTemp = _d(j['water_temp']),
         wave = _d(j['wave']),
+        maxWave = _d(j['max_wave']),
         bestStart = (j['best_window'] as Map?)?['start'] as String?,
         bestEnd = (j['best_window'] as Map?)?['end'] as String?;
 }

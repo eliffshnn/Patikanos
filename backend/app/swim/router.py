@@ -65,6 +65,7 @@ def cove_forecast(cove, day="today"):
         best = {"start": label[:5], "end": label[-5:]}
 
     known_sst = [x for x in sst if x is not None]
+    day_waves = [wave[i] for i in range(len(times)) if daylight[i] and wave[i] is not None]
     day_scores = [scores[i] for i in range(len(times)) if daylight[i]] or scores
     return {
         "cove": {k: cove[k] for k in ("id", "name", "district", "lat", "lon", "sandy")},
@@ -74,6 +75,7 @@ def cove_forecast(cove, day="today"):
         "marine_available": bool(known_sst),
         "water_temp": round(sum(known_sst) / len(known_sst), 1) if known_sst else None,
         "max_score": max(day_scores),
+        "max_wave": max(day_waves) if day_waves else None,
         "daylight": daylight_span(times, daylight, sun=sun_times(h)),
         "now": {
             "time": times[now_i][11:16],
@@ -125,6 +127,7 @@ def coves_ranked(day: Literal["today", "tomorrow"] = "today"):
             "now_score": f["now"]["score"] if f["now"] else None,
             "water_temp": f["water_temp"],
             "wave": f["now"]["wave"] if f["now"] else None,
+            "max_wave": f["max_wave"],
             "best_window": f["best_window"],
             "stale": f["stale"],
         })

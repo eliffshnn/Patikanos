@@ -45,6 +45,8 @@ Labels: 9–10 Harika, 7–8 İyi, 5–6 İdare eder, 3–4 Zor, 0–2 Önerilme
 | UV ≥ 8 | 1 |
 | Dark | 5 |
 
+Checked against season examples (`test_season_examples`): a calm August day scores 9–10, a warm September day 8–10, May with 20 °C water 6–7, a windy August day with 1.2 m waves 0–2, a calm December day 2–3 and a stormy December day 0. The thresholds gave these results without changes, so they were kept.
+
 Tips cover cold water (wetsuit), high waves, wind, rain, sunscreen, darkness and "do not swim alone". In winter most coves score 2–4; in summer the same coves score 9–10.
 
 ### Best time
