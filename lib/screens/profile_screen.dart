@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'history_screen.dart';
+
 import '../data/favorites.dart';
 import '../data/history.dart';
 import '../data/user_service.dart';
 import '../theme/app_theme.dart';
 import '../weather/notification_settings_screen.dart';
+import 'history_screen.dart';
 import 'onboarding_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -77,7 +78,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
               const SizedBox(height: 18),
-                            ListenableBuilder(
+              ListenableBuilder(
                 listenable: Listenable.merge([Favorites.ids, HistoryService.stats]),
                 builder: (context, _) {
                   final stats = HistoryService.stats.value;
@@ -94,7 +95,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         const SizedBox(height: 24),
-                _SettingsGroup(
+        _SettingsGroup(
           children: [
             _SettingsRow(
               icon: Icons.history_rounded,
@@ -117,6 +118,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 icon: Icons.directions_bike_rounded,
                 label: 'Aktivite tercihi',
                 value: session?.activity ?? 'Bisiklet',
+                onTap: () => _pickActivity(context),
               ),
             ),
             const _SettingsRow(icon: Icons.thermostat_rounded, label: 'Sıcaklık birimi', value: '°C'),
@@ -127,10 +129,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 24),
         Text('Uygulama', style: textTheme.titleLarge),
         const SizedBox(height: 10),
-        const _SettingsGroup(
+        _SettingsGroup(
           children: [
-            _SettingsRow(icon: Icons.info_outline_rounded, label: 'Hakkında', value: 'v1.0.0'),
-            _SettingsRow(icon: Icons.groups_outlined, label: 'Ekip', value: 'Patikanos'),
+            _SettingsRow(
+              icon: Icons.info_outline_rounded,
+              label: 'Hakkında',
+              value: 'v1.0.0',
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Patikanos'),
+                  content: const Text("Muğla'da bisiklet ve yürüyüş rotaları, hava skoru ve yüzme koyları.\n\n"
+                      'Hava verisi: Open-Meteo\nHarita: © OpenStreetMap katkıcıları'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => showLicensePage(
+                        context: context,
+                        applicationName: 'Patikanos',
+                        applicationVersion: 'v1.0.0',
+                      ),
+                      child: const Text('Lisanslar'),
+                    ),
+                    TextButton(onPressed: () => Navigator.pop(context), child: const Text('Kapat')),
+                  ],
+                ),
+              ),
+            ),
+            _SettingsRow(
+              icon: Icons.groups_outlined,
+              label: 'Ekip',
+              value: 'WTECH',
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('WTECH'),
+                  content: const Text('Elif Şahin\nEsma Gül Baş\nTuba Arpaçay\nİrem Çakmak'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(context), child: const Text('Kapat')),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 24),
@@ -148,6 +187,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ],
     );
+  }
+
+  /// Aktivite tercihi: cihaza hemen, hesap varsa sunucuya da kaydedilir.
+  Future<void> _pickActivity(BuildContext context) async {
+    final session = Session.current.value;
+    final messenger = ScaffoldMessenger.of(context);
+    final picked = await showModalBottomSheet<(String, String)>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final option in activityOptions)
+              ListTile(
+                title: Text(option.$1, style: AppText.body),
+                trailing: option.$1 == (session?.activity ?? 'Bisiklet')
+                    ? const Icon(Icons.check_rounded, color: AppColors.sea)
+                    : null,
+                onTap: () => Navigator.pop(context, option),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+
+    final (label, code) = picked;
+    final userId = session?.userId;
+    try {
+      if (userId != null) await UserService.updatePreferences(userId, {'activity': code});
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Tercih kaydedilemedi. Bağlantını kontrol edip tekrar dene.')),
+      );
+      return;
+    }
+    await Session.save(SessionData(
+      userId: userId,
+      name: session?.name ?? '',
+      email: session?.email ?? '',
+      activity: label,
+    ));
   }
 
   Future<void> _logout(BuildContext context) async {

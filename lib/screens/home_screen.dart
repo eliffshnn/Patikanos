@@ -23,6 +23,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const _exploreIndex = 1;
 
+  @override
+  void initState() {
+    super.initState();
+    Session.current.addListener(_onSessionChanged);
+  }
+
+  @override
+  void dispose() {
+    Session.current.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
+  /// Profilde aktivite tercihi değişince Bugün ekranı da güncellenir.
+  void _onSessionChanged() {
+    final activity = Session.current.value?.activity;
+    if (activity != null && activity != _selectedActivity) _onActivitySelected(activity);
+  }
+
   final List<_NavItem> _navItems = const [
     _NavItem(label: 'Bugün', icon: Icons.wb_sunny_outlined, selectedIcon: Icons.wb_sunny_rounded),
     _NavItem(label: 'Keşfet', icon: Icons.explore_outlined, selectedIcon: Icons.explore_rounded),
