@@ -20,7 +20,8 @@ On startup the API enables PostGIS, creates missing tables and, if the `routes` 
 | GET | `/routes` | `?activity=walking\|cycling` (optional) | GeoJSON `FeatureCollection` | – |
 | GET | `/routes/nearest` | `lat, lon`, `?activity=walking\|cycling`, `?limit=1..16` (default 3) | `FeatureCollection` nearest first, each with `distance_from_you_km` | 422 |
 | GET | `/routes/{id}` | – | GeoJSON `Feature` | 404 |
-| POST | `/users` | `{"name", "email"}` | 201 `{id, name, email, preferences}` | 409 email taken, 422 |
+| POST | `/users` | `{"name", "email"}` | 201 `{id, name, email, preferences}` | 409 email taken (upper/lower case ignored), 422 |
+| POST | `/users/login` | `{"email"}` | the user, same shape as above | 404 no account, 422 |
 | GET | `/users/{id}/favorites` | – | `FeatureCollection`, newest first | 404 user |
 | POST | `/users/{id}/favorites` | `{"route_id"}` | 201 | 404 user/route, 409 already favorite |
 | DELETE | `/users/{id}/favorites/{route_id}` | – | 204 | 404 |
@@ -102,6 +103,6 @@ TEST_DATABASE_URL=postgresql+psycopg2://patikanos:patikanos@localhost:5433/patik
 
 ## Known limits
 
-- No authentication: anyone who knows a user id can read or change that user's data. Fine for the course demo; a real release needs sign-in and tokens.
+- Sign-in is by e-mail only: there is no password or token, so anyone who knows an e-mail or a user id can read or change that user's data. Fine for the course demo; a real release needs passwords and tokens.
 - Tables are created with `create_all`; new columns on existing tables need a manual change or a fresh database (`docker compose down -v`).
 - Fire risk is calculated from weather data, not taken from an official source; update the ban dates in `backend/app/fire.py` each year.

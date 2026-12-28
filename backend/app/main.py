@@ -135,17 +135,39 @@ def get_user_or_404(user_id: int, db: Session) -> User:
     return user
 
 
-@app.post("/users", status_code=201)
-def create_user(body: UserIn, db: Session = Depends(get_db)):
-    if db.scalar(select(User).where(User.email == body.email)):
-        raise HTTPException(status_code=409, detail="Email already registered")
-    user = User(name=body.name, email=body.email, preferences={})
-    db.add(user)
-    db.commit()
-    db.refresh(user)
+class LoginIn(BaseModel):
+    email: str
+
+
+def user_to_dict(user: User) -> dict:
     return {"id": user.id, "name": user.name, "email": user.email,
             "preferences": user.preferences}
 
+
+def find_user_by_email(email: str, db: Session) -> User | None:
+    # "Tuba@X.com" and "tuba@x.com" are the same person
+    query = select(User).where(func.lower(User.email) == email.strip().lower())
+    return db.scalars(query.order_by(User.id)).first()
+
+
+@app.post("/users", status_code=201)
+def create_user(body: UserIn, db: Session = Depends(get_db)):
+    if find_user_by_email(body.email, db):
+        raise HTTPException(status_code=409, detail="Email already registered")
+    user = User(name=body.name, email=body.email.strip(), preferences={})
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user_to_dict(user)
+
+
+# Course demo only: there is no password, so knowing the e-mail is enough.
+@app.post("/users/login")
+def login(body: LoginIn, db: Session = Depends(get_db)):
+    user = find_user_by_email(body.email, db)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user_to_dict(user)
 
 @app.get("/users/{user_id}/favorites")
 def list_favorites(user_id: int, db: Session = Depends(get_db)):

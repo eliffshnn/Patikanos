@@ -105,7 +105,22 @@ def test_duplicate_email_is_409(client):
     r = client.post("/users", json={"name": "Başka", "email": "same@example.com"})
     assert r.status_code == 409
 
+def test_login_returns_existing_user(client):
+    uid = new_user(client, "Tuba@Example.com")
+    r = client.post("/users/login", json={"email": " tuba@example.com "})
+    assert r.status_code == 200
+    assert r.json() == {"id": uid, "name": "Tuba", "email": "Tuba@Example.com", "preferences": {}}
 
+
+def test_login_unknown_email_is_404(client):
+    assert client.post("/users/login", json={"email": "yok@example.com"}).status_code == 404
+
+
+def test_same_email_with_other_case_is_409(client):
+    new_user(client, "tuba@example.com")
+    r = client.post("/users", json={"name": "Tuba", "email": "TUBA@example.com"})
+    assert r.status_code == 409
+    
 def test_create_user_requires_fields(client):
     assert client.post("/users", json={"name": "Tuba"}).status_code == 422
 

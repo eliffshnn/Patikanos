@@ -1,6 +1,6 @@
 # Navigation Structure
 
-This document shows which screens Patikanos has and how the user moves between them. It reflects the code after the onboarding, map fixes and design-system changes; screens that are planned but not built yet are drawn with dashed borders.
+This document shows which screens Patikanos has and how the user moves between them. It reflects the code after the onboarding, map fixes and design-system changes.
 
 ## Tabs
 
@@ -23,10 +23,10 @@ flowchart TD
 
     subgraph Onboarding["OnboardingScreen · 3 pages"]
         direction LR
-        O1["Intro"] -- "Başlayalım" --> O2["Smart timing"] -- "Devam" --> O3["Activity, name, e-mail"]
+        O1["Intro"] -- "Başlayalım" --> O2["Smart timing"] -- "Devam" --> O3["Sign up: activity, name, e-mail<br/>or sign in: e-mail"]
         O1 -. "Atla" .-> O3
     end
-    O3 -- "Keşfetmeye başla<br/>(POST /users)" --> Home
+    O3 -- "Keşfetmeye başla<br/>(POST /users)<br/>or Giriş yap (POST /users/login)" --> Home
 
     subgraph Home["HomeScreen · bottom navigation"]
         direction LR
@@ -54,9 +54,7 @@ flowchart TD
     Map -- "tap a cluster" --> Map
     PinSheet -- "Rota detayını aç" --> RouteDetail
     Profile -- "Çıkış yap" --> Onboarding
-    Favs -. "Geçmiş" .-> History["Activity history"]:::planned
-
-    classDef planned stroke-dasharray: 5 5,color:#888
+    Profile -- "Geçmişim" --> History["HistoryScreen<br/>completed routes"]
 ```
 
 ## Screenshots
@@ -90,12 +88,6 @@ cd docs/screenshots && for f in *.png; do sips -Z 1434 -s format jpeg -s formatO
 | Keşfet | Search box, filter chips | Filters the list in place |
 | Route detail | Start point tile | Copies coordinates to the clipboard |
 | Weather screen | 🔔 button | Sends a test notification after 5 seconds |
-| Profil | Settings rows | Not implemented yet (placeholder) |
-
-## Planned screens
-
-| Screen | Owner | Status |
-|---|---|---|
-| Route lines on the map | Esma Gül Baş | `geometry` is still empty in the route data; only start points are shown |
-| Activity history (Geçmiş) | UI/UX | Backend ready: `/users/{id}/history` and `/users/{id}/stats` (see `docs/backend-api.md`); screen not built yet |
-| Sign-in | Backend + UI/UX | Onboarding creates the account (`POST /users`); a separate sign-in for an existing account is not built yet |
+| Profil | Aktivite tercihi | Bottom sheet; saved on the device and to `/users/{id}/preferences`, Bugün follows the choice |
+| Profil | Hakkında, Ekip | Info dialogs |
+| Route detail | Rotayı tamamladım | Asks for the duration and saves to `/users/{id}/history`; needs an account |
