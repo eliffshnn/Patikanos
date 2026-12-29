@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'data/favorites.dart';
+import 'data/route_photos.dart';
 import 'data/user_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -15,6 +16,8 @@ Future<void> main() async {
     for (final family in [AppFonts.serif, AppFonts.sans]) {
       yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString('assets/fonts/OFL-$family.txt'));
     }
+    // Rota fotoğrafları (Wikimedia Commons): çeken kişi ve lisans
+    yield LicenseEntryWithLineBreaks(['Rota fotoğrafları'], await RoutePhotos.licenseText());
   });
   final onboarded = await Session.load();
   Favorites.init(); // beklemeden: sunucudan çekme arka planda sürer

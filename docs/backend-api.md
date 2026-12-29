@@ -10,7 +10,7 @@ Interactive docs while the API is running: <http://localhost:8000/docs>
 docker compose up --build -d      # API on :8000, PostGIS on :5433
 ```
 
-On startup the API enables PostGIS, creates missing tables and, if the `routes` table is empty, imports `docs/routes.geojson` (16 routes). Manual import: `python -m app.seed_routes ../docs/routes.geojson` from `backend/`.
+On startup the API enables PostGIS, creates missing tables and, if the `routes` table is empty, imports `docs/routes.geojson` (24 routes). Manual import: `python -m app.seed_routes ../docs/routes.geojson` from `backend/`.
 
 ## Endpoints
 
@@ -18,7 +18,7 @@ On startup the API enables PostGIS, creates missing tables and, if the `routes` 
 |---|---|---|---|---|
 | GET | `/health` | – | `{"status": "ok"}` | – |
 | GET | `/routes` | `?activity=walking\|cycling` (optional) | GeoJSON `FeatureCollection` | – |
-| GET | `/routes/nearest` | `lat, lon`, `?activity=walking\|cycling`, `?limit=1..16` (default 3) | `FeatureCollection` nearest first, each with `distance_from_you_km` | 422 |
+| GET | `/routes/nearest` | `lat, lon`, `?activity=walking\|cycling`, `?limit=1..50` (default 3) | `FeatureCollection` nearest first, each with `distance_from_you_km` | 422 |
 | GET | `/routes/{id}` | – | GeoJSON `Feature` | 404 |
 | POST | `/users` | `{"name", "email"}` | 201 `{id, name, email, preferences}` | 409 email taken, 422 |
 | GET | `/users/{id}/favorites` | – | `FeatureCollection`, newest first | 404 user |

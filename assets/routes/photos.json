@@ -1,0 +1,209 @@
+[
+  {
+    "id": "R01",
+    "file": "assets/routes/R01.jpg",
+    "caption": "Ölüdeniz burnu",
+    "author": "Sıla N. H.",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:Ölüdeniz burnu.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Ölüdeniz_burnu.jpg"
+  },
+  {
+    "id": "R02",
+    "file": "assets/routes/R02.jpg",
+    "caption": "Gemiler Koyu",
+    "author": "angelius1979",
+    "license": "CC BY-SA 3.0",
+    "commons_file": "File:Gemiler bay - panoramio.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Gemiler_bay_-_panoramio.jpg"
+  },
+  {
+    "id": "R03",
+    "file": "assets/routes/R03.jpg",
+    "caption": "Kabak Koyu",
+    "author": "Rumpeltux",
+    "license": "CC BY-SA 3.0",
+    "commons_file": "File:Kabak beach.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Kabak_beach.jpg"
+  },
+  {
+    "id": "R04",
+    "file": "assets/routes/R04.jpg",
+    "caption": "İçmeler Koyu",
+    "author": "Bogdan Kosar",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:İçmeler Bay. Marmaris District, Turkey.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:İçmeler_Bay._Marmaris_District,_Turkey.jpg"
+  },
+  {
+    "id": "R05",
+    "file": "assets/routes/R05.jpg",
+    "caption": "Kumlubük",
+    "author": "Николай Максимович",
+    "license": "CC BY 3.0",
+    "commons_file": "File:Kumlubuku - panoramio (3).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Kumlubuku_-_panoramio_(3).jpg"
+  },
+  {
+    "id": "R06",
+    "file": "assets/routes/R06.jpg",
+    "caption": "Akyaka",
+    "author": "HALUK COMERTEL",
+    "license": "CC BY 3.0",
+    "commons_file": "File:Akyaka - panoramio (1).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Akyaka_-_panoramio_(1).jpg"
+  },
+  {
+    "id": "R07",
+    "file": "assets/routes/R07.jpg",
+    "caption": "Toparlar Şelalesi",
+    "author": "littlenomadic_girl",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:Toparlar Waterfall.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Toparlar_Waterfall.jpg"
+  },
+  {
+    "id": "R08",
+    "file": "assets/routes/R08.jpg",
+    "caption": "Bitez",
+    "author": "Mahmut Efe",
+    "license": "CC BY 3.0",
+    "commons_file": "File:Bitez - panoramio (1).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Bitez_-_panoramio_(1).jpg"
+  },
+  {
+    "id": "R09",
+    "file": "assets/routes/R09.jpg",
+    "caption": "Pedasa antik kenti",
+    "author": "Oystercard",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:Pedasa 5.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Pedasa_5.jpg"
+  },
+  {
+    "id": "R11",
+    "file": "assets/routes/R11.jpg",
+    "caption": "Akbük kumsalı",
+    "author": "Tamer BÜKE",
+    "license": "CC BY 3.0",
+    "commons_file": "File:Akbük Kumsalı - panoramio.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Akbük_Kumsalı_-_panoramio.jpg"
+  },
+  {
+    "id": "R12",
+    "file": "assets/routes/R12.jpg",
+    "caption": "Kampüsten Kötekli",
+    "author": "hyt_43",
+    "license": "CC BY-SA 3.0",
+    "commons_file": "File:Kampüsden kötekli - panoramio.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Kampüsden_kötekli_-_panoramio.jpg"
+  },
+  {
+    "id": "R13",
+    "file": "assets/routes/R13.jpg",
+    "caption": "Akyaka seyir terasından Gökova Körfezi",
+    "author": "Iemizrak",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:GÖKOVA GULF.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:GÖKOVA_GULF.jpg"
+  },
+  {
+    "id": "R14",
+    "file": "assets/routes/R14.jpg",
+    "caption": "Sultaniye, Köyceğiz",
+    "author": "Mehmettorun",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:Sultaniye Köyü Köyceğiz Muğla.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sultaniye_Köyü_Köyceğiz_Muğla.jpg"
+  },
+  {
+    "id": "R15",
+    "file": "assets/routes/R15.jpg",
+    "caption": "Palamutbükü",
+    "author": "Tevfik Teker",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:Palamutbükü.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Palamutbükü.jpg"
+  },
+  {
+    "id": "R16",
+    "file": "assets/routes/R16.jpg",
+    "caption": "Armutlu Su Koyu, Datça",
+    "author": "Tamer BÜKE",
+    "license": "CC BY 3.0",
+    "commons_file": "File:Armutlu Su Koyu - panoramio.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Armutlu_Su_Koyu_-_panoramio.jpg"
+  },
+  {
+    "id": "R17",
+    "file": "assets/routes/R17.jpg",
+    "caption": "Sarıgerme plajı",
+    "author": "Leon 82 UK",
+    "license": "CC BY-SA 3.0",
+    "commons_file": "File:Sarigerme Beach.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sarigerme_Beach.jpg"
+  },
+  {
+    "id": "R18",
+    "file": "assets/routes/R18.jpg",
+    "caption": "Eşen Barajı, Seydikemer",
+    "author": "Christian1311",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:Eşen-Talsperre bei Yaylapatlangıç; Seydikemer Provinz Muğla.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Eşen-Talsperre_bei_Yaylapatlangıç;_Seydikemer_Provinz_Muğla.jpg"
+  },
+  {
+    "id": "R19",
+    "file": "assets/routes/R19.jpg",
+    "caption": "Herakleia'dan Latmos (Beşparmak) Dağı",
+    "author": "Mark Landon",
+    "license": "CC BY 4.0",
+    "commons_file": "File:Herakleia Latmos from Byzantine fort.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Herakleia_Latmos_from_Byzantine_fort.jpg"
+  },
+  {
+    "id": "R20",
+    "file": "assets/routes/R20.jpg",
+    "caption": "Stratonikeia, sütunlu cadde",
+    "author": "Raicem",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:Stratonicea-columned-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Stratonicea-columned-road.jpg"
+  },
+  {
+    "id": "R21",
+    "file": "assets/routes/R21.jpg",
+    "caption": "Dalaman Çayı",
+    "author": "hursitakinci",
+    "license": "CC BY-SA 3.0",
+    "commons_file": "File:Dalaman Çayı - panoramio.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Dalaman_Çayı_-_panoramio.jpg"
+  },
+  {
+    "id": "R22",
+    "file": "assets/routes/R22.jpg",
+    "caption": "Tlos antik kenti",
+    "author": "Dosseman",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:Tlos Overview 4214.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tlos_Overview_4214.jpg"
+  },
+  {
+    "id": "R23",
+    "file": "assets/routes/R23.jpg",
+    "caption": "Kavaklıdere",
+    "author": "57ozan57",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:Kavaklıdere, Muğla - 2.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Kavaklıdere,_Muğla_-_2.jpg"
+  },
+  {
+    "id": "R24",
+    "file": "assets/routes/R24.jpg",
+    "caption": "Yalıkavak Koyu",
+    "author": "DoubleGrazing",
+    "license": "CC BY-SA 4.0",
+    "commons_file": "File:Yalıkavak bay, taken from hilltop to the south, Sept 2011.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Yalıkavak_bay,_taken_from_hilltop_to_the_south,_Sept_2011.jpg"
+  }
+]
