@@ -7,6 +7,7 @@ import '../weather/weather_screen.dart';
 import '../widgets/fire_risk_card.dart';
 import '../widgets/nature.dart';
 import '../widgets/route_card.dart';
+import '../widgets/route_photo_card.dart';
 
 class RouteDetailScreen extends StatelessWidget {
   const RouteDetailScreen({super.key, required this.route});
@@ -87,6 +88,7 @@ class RouteDetailScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 20),
+                RoutePhotoCard(routeId: route.id),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(24),
                   child: Stack(

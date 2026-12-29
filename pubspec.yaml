@@ -71,6 +71,7 @@ flutter:
   assets:
     - docs/routes.geojson
     - assets/onboarding/
+    - assets/routes/
     - assets/fonts/OFL-Fraunces.txt
     - assets/fonts/OFL-Manrope.txt
 
