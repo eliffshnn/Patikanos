@@ -1,6 +1,6 @@
 # Route GPX files (MR-3, #32)
 
-One GPX file per route, named by route id: `R01.gpx` … `R16.gpx`. Download each from the route's Wikiloc page (the `source_url` in `docs/routes.geojson`; a free Wikiloc account is needed for downloads).
+One GPX file per route, named by route id: `R01.gpx` … `R24.gpx`. Download each from the route's Wikiloc page (the `source_url` in `docs/routes.geojson`; a free Wikiloc account is needed for downloads).
 
 Add the lines to `docs/routes.geojson` with Docker (no local Python needed), from the repo root:
 

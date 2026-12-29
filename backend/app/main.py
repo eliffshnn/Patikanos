@@ -85,7 +85,7 @@ def nearest_routes(
     lat: Annotated[float, Query(ge=-90, le=90)],
     lon: Annotated[float, Query(ge=-180, le=180)],
     activity: Literal["walking", "cycling"] | None = None,
-    limit: Annotated[int, Query(ge=1, le=16)] = 3,
+    limit: Annotated[int, Query(ge=1, le=50)] = 3,
     db: Session = Depends(get_db),
 ):
     # geography = distance in metres on the Earth's surface, not in degrees

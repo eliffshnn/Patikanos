@@ -1,6 +1,6 @@
 """Add route lines from GPX files to docs/routes.geojson (MR-3, #32).
 
-Put one GPX file per route in docs/gpx/, named by route id: R01.gpx ... R16.gpx
+Put one GPX file per route in docs/gpx/, named by route id: R01.gpx ... R24.gpx
 (downloaded from each route's Wikiloc page). Then run from the `backend` folder:
 
     python -m app.import_gpx ../docs/gpx ../docs/routes.geojson [--set-start]
@@ -133,7 +133,7 @@ def main(gpx_dir: str, geojson_path: str, set_start: bool = False) -> None:
     for route_id, error in s["failed"].items():
         print(f"  ERROR {route_id}: {error}")
     for name in s["unknown"]:
-        print(f"  SKIPPED {name}: file name is not a route id (use R01.gpx ... R16.gpx)")
+        print(f"  SKIPPED {name}: file name is not a route id (use R01.gpx ... R24.gpx)")
     print(f"Still without a line: {len(s['missing'])} {s['missing']}")
 
 

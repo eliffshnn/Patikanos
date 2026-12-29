@@ -10,7 +10,7 @@ import '../widgets/nature.dart';
 import '../widgets/route_card.dart';
 import 'route_detail_screen.dart';
 
-/// Harita ekranı (#34): Muğla haritası, 16 rotanın başlangıç noktaları
+/// Harita ekranı (#34): Muğla haritası, 24 rotanın başlangıç noktaları
 /// ve OpenStreetMap atfı (#35). Rotalar RouteRepository'den okunur.
 /// GPX'ten eklenen rota çizgileri (#32) işaretlerin altında çizilir;
 /// "En yakın rota" butonu (#38) kullanıcıya en yakın başlangıç noktasını bulur.

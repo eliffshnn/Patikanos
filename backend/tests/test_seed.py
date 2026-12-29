@@ -48,8 +48,8 @@ def test_missing_required_field_is_reported():
 def test_bundled_routes_file_is_valid():
     features = seed.load_features(seed.DEFAULT_SEED_FILE)
     routes = [seed.feature_to_route(f) for f in features]
-    assert len(routes) == 16
-    assert len({r.id for r in routes}) == 16  # ids are unique
+    assert len(routes) == 24
+    assert len({r.id for r in routes}) == 24  # ids are unique
 
 
 class FakeSession:
@@ -68,8 +68,8 @@ def test_seed_if_empty_imports_when_table_is_empty(monkeypatch):
     monkeypatch.setattr(seed, "SessionLocal", lambda: FakeSession(0))
     monkeypatch.setattr(seed, "import_routes", lambda features: imported.extend(features) or len(features))
 
-    assert seed.seed_if_empty() == 16
-    assert len(imported) == 16
+    assert seed.seed_if_empty() == 24
+    assert len(imported) == 24
 
 
 def test_seed_if_empty_skips_when_routes_exist(monkeypatch):

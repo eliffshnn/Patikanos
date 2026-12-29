@@ -4,7 +4,7 @@ This document defines how a route is stored and exchanged in Patikanos. The map 
 
 - **Database:** `routes` table in PostgreSQL/PostGIS (`backend/app/models.py`)
 - **API:** `GET /routes` returns a GeoJSON `FeatureCollection`; `GET /routes/{id}` returns one GeoJSON `Feature` (`backend/app/main.py`)
-- **Source data:** `docs/Patikanos_Rota_Aday_Listesi.xlsx` (16 candidate routes)
+- **Source data:** `docs/Patikanos_Rota_Aday_Listesi.xlsx` (24 routes; R17–R24 added in December 2026)
 
 ## Fields
 
@@ -29,7 +29,7 @@ This document defines how a route is stored and exchanged in Patikanos. The map 
 
 | Candidate list column | Field | Conversion |
 |---|---|---|
-| ID | id | as is (`R01` … `R16`) |
+| ID | id | as is (`R01` … `R24`) |
 | Rota adı | name | as is |
 | Bölge | region | as is |
 | Tür | activity | `Yürüyüş` → `["walking"]`, `Bisiklet` → `["cycling"]` |

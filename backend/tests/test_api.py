@@ -26,7 +26,7 @@ def client():
     from app.db import engine
 
     # Start from an empty database: importing app.main creates the tables
-    # and seeds the 16 routes from docs/routes.geojson.
+    # and seeds the 24 routes from docs/routes.geojson.
     with engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS history, favorites, users, routes CASCADE"))
     from app.main import app
@@ -61,7 +61,7 @@ def test_health(client):
 def test_routes_are_seeded_on_startup(client):
     data = client.get("/routes").json()
     assert data["type"] == "FeatureCollection"
-    assert len(data["features"]) == 16
+    assert len(data["features"]) == 24
 
 
 def test_route_feature_shape(client):
@@ -89,7 +89,7 @@ def test_seed_does_not_run_twice(client):
     from app.seed_routes import seed_if_empty
 
     assert seed_if_empty() == 0
-    assert len(client.get("/routes").json()["features"]) == 16
+    assert len(client.get("/routes").json()["features"]) == 24
 
 
 # ---------- users ----------
@@ -305,9 +305,9 @@ def test_nearest_route_at_a_start_point_is_that_route(client):
 
 def test_nearest_routes_are_sorted_by_distance(client):
     lat, lon = _start("R16")  # Datça – Kargı Plajı
-    data = client.get("/routes/nearest", params={"lat": lat, "lon": lon, "limit": 16}).json()
+    data = client.get("/routes/nearest", params={"lat": lat, "lon": lon, "limit": 24}).json()
     distances = [f["properties"]["distance_from_you_km"] for f in data["features"]]
-    assert len(distances) == 16
+    assert len(distances) == 24
     assert distances == sorted(distances)
     assert data["features"][0]["properties"]["id"] == "R16"
 
