@@ -1,9 +1,9 @@
 # Route photos
 
-Each route has one photo on its detail screen, with a credit line under it (place · author · license · Wikimedia Commons).
+Each route has one photo (R10 has none yet: no suitable free photo of Değirmendere was found) on its detail screen, with a credit line under it (place · author · license · Wikimedia Commons).
 
 - **List and credits:** `assets/routes/photos.json` (route id, file, caption, author, license, Commons page)
-- **Images:** `assets/routes/R01.jpg` … `R24.jpg`, 960 px wide
+- **Images:** `assets/routes/R01.jpg` … `R24.jpg` (no `R10.jpg`), 960 px wide
 - **Source:** Wikimedia Commons only, CC BY or CC BY-SA licenses. Photos from Wikiloc are not used: they belong to their authors and need permission.
 - **Credits in the app:** under each photo, and all together in the app's license list (`LicenseRegistry`, entry "Rota fotoğrafları").
 
